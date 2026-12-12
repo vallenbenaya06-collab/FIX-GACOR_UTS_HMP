@@ -22,6 +22,71 @@
  * Ionic Dark Mode support via class toggle .ion-palette-dark
  */
 @import "@ionic/angular/css/palettes/dark.class.css";
+@import "leaflet/dist/leaflet.css";
+
+/* Splash Screen Overlay (PWA & App Startup) */
+.splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: linear-gradient(160deg, #b71c1c 0%, #7f0000 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.splash-logo-box {
+  width: 96px;
+  height: 96px;
+  border-radius: 24px;
+  background: #ffffff;
+  padding: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  margin-bottom: 18px;
+}
+
+.splash-logo-box img {
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  object-fit: cover;
+}
+
+.offline-global-banner {
+  position: fixed;
+  bottom: 64px;
+  left: 12px;
+  right: 12px;
+  z-index: 9999;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  background: #ffa000;
+  color: #000000;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 8px 12px;
+}
+
+.sync-global-banner {
+  position: fixed;
+  bottom: 64px;
+  left: 12px;
+  right: 12px;
+  z-index: 9999;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  background: #388e3c;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 8px 12px;
+}
 
 /* Custom utility styles */
 .brand-title {
