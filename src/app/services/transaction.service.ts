@@ -1,6 +1,24 @@
 import { Injectable } from '@angular/core';
-import { ProductService } from './product.service';
-import { CartItem, CartService } from './cart.service';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable, firstValueFrom } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { CartItem } from './cart.service';
+import { DexieService } from './dexie.service';
+import { NetworkService } from './network.service';
+
+export interface CustomerInfo {
+  id?: number;
+  nama: string;
+  telepon: string;
+  alamat: string;
+}
+
+export interface BranchInfo {
+  id: number;
+  nama: string;
+  alamat: string;
+  jamOperasional?: string;
+}
 
 export interface TransactionItem {
   productId: number;
@@ -13,7 +31,9 @@ export interface TransactionItem {
 
 export interface Transaction {
   id: string;
-  tanggal: Date;
+  tanggal: string | Date;
+  pelanggan: CustomerInfo;
+  cabang?: BranchInfo;
   items: TransactionItem[];
   totalBayar: number;
   totalUntung: number;
@@ -25,157 +45,159 @@ export interface Transaction {
   providedIn: 'root',
 })
 export class TransactionService {
-  public transactions: Transaction[] = [
-    {
-      id: 'TRX-20260922-001',
-      tanggal: new Date(),
-      items: [
-        {
-          productId: 5,
-          nama: 'Indomie Goreng Original',
-          hargaBeli: 2800,
-          hargaJual: 3500,
-          kuantitas: 10,
-          subtotal: 35000
-        },
-        {
-          productId: 6,
-          nama: 'Kopi Kapal Api Special Mix',
-          hargaBeli: 1400,
-          hargaJual: 2000,
-          kuantitas: 5,
-          subtotal: 10000
-        }
-      ],
-      totalBayar: 45000,
-      totalUntung: 10000,
-      metodePembayaran: 'Tunai',
-      catatan: 'Pelanggan tetangga warung'
-    },
-    {
-      id: 'TRX-20260922-002',
-      tanggal: new Date(),
-      items: [
-        {
-          productId: 2,
-          nama: 'Minyak Goreng Bimoli 2L',
-          hargaBeli: 32000,
-          hargaJual: 36500,
-          kuantitas: 1,
-          subtotal: 36500
-        },
-        {
-          productId: 3,
-          nama: 'Gula Pasir Gulaku 1kg',
-          hargaBeli: 15000,
-          hargaJual: 17500,
-          kuantitas: 2,
-          subtotal: 35000
-        }
-      ],
-      totalBayar: 71500,
-      totalUntung: 9500,
-      metodePembayaran: 'QRIS',
-      catatan: 'Pembayaran non-tunai'
-    }
-  ];
+  public transactions: Transaction[] = [];
 
   constructor(
-    private productService: ProductService,
-    private cartService: CartService
+    private http: HttpClient,
+    private dexieService: DexieService,
+    private networkService: NetworkService
   ) {}
 
   getTransactions(): Transaction[] {
     return this.transactions;
   }
 
-  getTransactionById(id: string): Transaction | undefined {
-    for (let i = 0; i < this.transactions.length; i++) {
-      if (this.transactions[i].id === id) {
-        return this.transactions[i];
+  async loadTransactions(): Promise<{
+    transactions: Transaction[];
+    fromCache: boolean;
+    errorMessage: string;
+  }> {
+    if (this.networkService.getIsOnline()) {
+      try {
+        const res = await firstValueFrom(
+          this.http.get<Transaction[]>(environment.apiBaseUrl + '/transactions.php')
+        );
+        if (Array.isArray(res)) {
+          this.transactions = res;
+          await this.dexieService.saveTransactions(res);
+          return { transactions: res, fromCache: false, errorMessage: '' };
+        }
+      } catch (err) {
+        console.warn('Gagal memuat transaksi dari API:', err);
       }
     }
-    return undefined;
+
+    const cached = await this.dexieService.getAllTransactions();
+    if (cached && cached.length > 0) {
+      this.transactions = cached;
+      return {
+        transactions: cached,
+        fromCache: true,
+        errorMessage: 'Offline: menampilkan riwayat transaksi terakhir dari cache.',
+      };
+    }
+
+    this.transactions = [];
+    return {
+      transactions: [],
+      fromCache: false,
+      errorMessage: 'Gagal memuat data transaksi dari server dan cache offline masih kosong.',
+    };
   }
 
-  checkout(items: CartItem[], metodePembayaran: string = 'Tunai', catatan: string = ''): Transaction {
-    const now = new Date();
-    const dateStr = '' + now.getFullYear() + (now.getMonth() + 1) + now.getDate();
-    const randomSuffix = Math.floor(100 + Math.random() * 900);
-    const trxId = 'TRX-' + dateStr + '-' + randomSuffix;
+  async loadTransactionById(id: string): Promise<{
+    transaction?: Transaction;
+    fromCache: boolean;
+    errorMessage: string;
+  }> {
+    if (this.networkService.getIsOnline()) {
+      try {
+        const res: any = await firstValueFrom(
+          this.http.get(environment.apiBaseUrl + '/transaction_detail.php?id=' + encodeURIComponent(id))
+        );
+        if (res && res.id) {
+          return { transaction: res as Transaction, fromCache: false, errorMessage: '' };
+        }
+        if (res && res.result === 'error') {
+          return { transaction: undefined, fromCache: false, errorMessage: res.message };
+        }
+      } catch (err) {
+        console.warn('Gagal memuat detail transaksi dari API:', err);
+      }
+    }
 
-    let totalBayar = 0;
-    let totalUntung = 0;
-    const trxItems: TransactionItem[] = [];
+    const cached = await this.dexieService.getTransactionById(id);
+    if (cached) {
+      return {
+        transaction: cached,
+        fromCache: true,
+        errorMessage: 'Menampilkan nota dari cache offline IndexedDB.',
+      };
+    }
 
+    return {
+      transaction: undefined,
+      fromCache: false,
+      errorMessage: 'Nota tidak ditemukan atau perangkat sedang offline.',
+    };
+  }
+
+  checkout(
+    items: CartItem[],
+    metodePembayaran: string = 'Tunai',
+    catatan: string = '',
+    pelanggan: CustomerInfo = { nama: 'Pelanggan Umum', telepon: '-', alamat: 'Surabaya' },
+    branchId: number = 1
+  ): Observable<any> {
+    const payloadItems: any[] = [];
     for (let i = 0; i < items.length; i++) {
-      const cartItem = items[i];
-      const subtotal = cartItem.product.hargaJual * cartItem.kuantitas;
-      const profit = (cartItem.product.hargaJual - cartItem.product.hargaBeli) * cartItem.kuantitas;
-      totalBayar += subtotal;
-      totalUntung += profit;
-
-      this.productService.reduceStock(cartItem.product.id, cartItem.kuantitas);
-
-      trxItems.push({
-        productId: cartItem.product.id,
-        nama: cartItem.product.nama,
-        hargaBeli: cartItem.product.hargaBeli,
-        hargaJual: cartItem.product.hargaJual,
-        kuantitas: cartItem.kuantitas,
-        subtotal: subtotal
+      const c = items[i];
+      payloadItems.push({
+        productId: c.product.id,
+        nama: c.product.nama,
+        hargaBeli: c.product.hargaBeli,
+        hargaJual: c.product.hargaJual,
+        kuantitas: c.kuantitas,
       });
     }
 
-    const newTransaction: Transaction = {
-      id: trxId,
-      tanggal: now,
-      items: trxItems,
-      totalBayar: totalBayar,
-      totalUntung: totalUntung,
-      metodePembayaran: metodePembayaran,
-      catatan: catatan
-    };
+    const headers = new HttpHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' });
+    const body = new URLSearchParams();
+    body.set('metodePembayaran', metodePembayaran);
+    body.set('catatan', catatan || '');
+    body.set('pelangganNama', pelanggan.nama || 'Pelanggan Umum');
+    body.set('pelangganTelepon', pelanggan.telepon || '-');
+    body.set('pelangganAlamat', pelanggan.alamat || 'Surabaya');
+    body.set('branchId', String(branchId || 1));
+    body.set('items', JSON.stringify(payloadItems));
 
-    const listBaru: Transaction[] = [newTransaction];
-    for (let i = 0; i < this.transactions.length; i++) {
-      listBaru.push(this.transactions[i]);
-    }
-    this.transactions = listBaru;
-    this.cartService.clearCart();
-    return newTransaction;
+    return this.http.post(environment.apiBaseUrl + '/new_transaction.php', body.toString(), { headers });
   }
 
-  getTotalTransaksiHariIni(): { count: number; totalRupiah: number; totalUntung: number } {
+  getTotalTransaksiHariIni(list?: Transaction[]): { count: number; totalRupiah: number; totalUntung: number } {
+    const source = list || this.transactions;
     const todayStr = new Date().toDateString();
     let count = 0;
     let totalRupiah = 0;
     let totalUntung = 0;
 
-    for (let i = 0; i < this.transactions.length; i++) {
-      const t = this.transactions[i];
-      if (new Date(t.tanggal).toDateString() === todayStr) {
+    for (let i = 0; i < source.length; i++) {
+      const t = source[i];
+      const tDate = new Date(t.tanggal).toDateString();
+      if (tDate === todayStr) {
         count++;
-        totalRupiah += t.totalBayar;
-        totalUntung += (t.totalUntung || 0);
+        totalRupiah += Number(t.totalBayar || 0);
+        totalUntung += Number(t.totalUntung || 0);
       }
     }
 
     return { count, totalRupiah, totalUntung };
   }
 
-  getProdukTerlaris(): { nama: string; totalTerjual: number } | null {
-    if (this.transactions.length === 0) return null;
+  getProdukTerlaris(list?: Transaction[]): { nama: string; totalTerjual: number } | null {
+    const source = list || this.transactions;
+    if (source.length === 0) return null;
 
     const salesMap: { [nama: string]: number } = {};
-    for (let i = 0; i < this.transactions.length; i++) {
-      const trx = this.transactions[i];
+    for (let i = 0; i < source.length; i++) {
+      const trx = source[i];
+      if (!trx.items) continue;
       for (let j = 0; j < trx.items.length; j++) {
         const item = trx.items[j];
         if (salesMap[item.nama]) {
-          salesMap[item.nama] += item.kuantitas;
+          salesMap[item.nama] += Number(item.kuantitas);
         } else {
-          salesMap[item.nama] = item.kuantitas;
+          salesMap[item.nama] = Number(item.kuantitas);
         }
       }
     }
@@ -194,7 +216,7 @@ export class TransactionService {
 
     return {
       nama: topProduct,
-      totalTerjual: maxQty
+      totalTerjual: maxQty,
     };
   }
 }

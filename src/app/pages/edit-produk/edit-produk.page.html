@@ -7,7 +7,19 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content [fullscreen]="true" class="ion-padding" *ngIf="product">
+<ion-content [fullscreen]="true" class="ion-padding" *ngIf="isLoading">
+  <div style="text-align: center; margin-top: 60px;">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p style="color: var(--ion-color-medium); font-size: 0.85rem;">Memuat data produk...</p>
+  </div>
+</ion-content>
+
+<ion-content [fullscreen]="true" class="ion-padding" *ngIf="!isLoading && product">
+  <ion-card *ngIf="loadError" color="warning" style="margin: 0 0 12px 0; border-radius: 10px;">
+    <ion-card-content style="padding: 10px 14px; font-size: 0.82rem; color: #000;">
+      {{ loadError }}
+    </ion-card-content>
+  </ion-card>
   <ion-card color="light" style="margin: 0 0 16px 0; border-radius: 12px;">
     <ion-card-content style="padding: 12px 14px; font-size: 0.85rem; color: var(--ion-color);">
       <ion-icon name="create-outline" color="primary" style="vertical-align: middle; margin-right: 4px; font-size: 1.1rem;"></ion-icon>
@@ -97,15 +109,52 @@
         </ion-note>
       </div>
 
-      <!-- Field 6: Foto URL -->
+      <!-- Field 6: Sumber Foto (Kamera / URL) -->
       <ion-item>
-        <ion-input 
-          formControlName="foto" 
-          type="url" 
-          label="URL Foto Produk (Opsional)" 
-          labelPlacement="stacked">
-        </ion-input>
+        <ion-label position="stacked">Sumber Foto Produk</ion-label>
+        <ion-segment
+          [(ngModel)]="imageType"
+          [ngModelOptions]="{ standalone: true }"
+          style="margin-top: 8px; margin-bottom: 6px;">
+          <ion-segment-button value="URL">
+            <ion-label>URL Foto</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="Camera">
+            <ion-label>Ambil Kamera</ion-label>
+          </ion-segment-button>
+        </ion-segment>
       </ion-item>
+
+      <div *ngIf="imageType === 'URL'">
+        <ion-item>
+          <ion-input
+            formControlName="foto"
+            type="url"
+            label="URL Foto Produk (Opsional)"
+            labelPlacement="stacked">
+          </ion-input>
+        </ion-item>
+      </div>
+
+      <div *ngIf="imageType === 'Camera'" class="ion-padding">
+        <ion-button expand="block" color="secondary" shape="round" (click)="captureImage()" type="button">
+          <ion-icon slot="start" name="camera-outline"></ion-icon>
+          Ambil Foto Baru dari Kamera
+        </ion-button>
+
+        <div *ngIf="cameraError" style="margin-top: 8px; padding: 8px 10px; background: rgba(211, 47, 47, 0.1); border-radius: 6px;">
+          <ion-note color="danger" style="font-size: 0.8rem;">{{ cameraError }}</ion-note>
+        </div>
+
+        <div *ngIf="base64Image" style="margin-top: 10px; text-align: center;">
+          <img [src]="base64Image" alt="Preview Kamera" style="max-height: 180px; border-radius: 10px; border: 1px solid #ddd;" />
+          <div>
+            <ion-button size="small" fill="clear" color="danger" type="button" (click)="clearCapturedImage()">
+              Hapus Foto Kamera
+            </ion-button>
+          </div>
+        </div>
+      </div>
 
       <!-- Field 7: Deskripsi -->
       <ion-item lines="none">
@@ -120,9 +169,10 @@
 
     <!-- Tombol Aksi -->
     <div style="margin-top: 24px;">
-      <ion-button type="submit" expand="block" color="primary" size="large" shape="round">
-        <ion-icon slot="start" name="checkmark-circle-outline"></ion-icon>
-        Simpan Perubahan
+      <ion-button type="submit" expand="block" color="primary" size="large" shape="round" [disabled]="isSubmitting">
+        <ion-spinner *ngIf="isSubmitting" name="crescent" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!isSubmitting" slot="start" name="checkmark-circle-outline"></ion-icon>
+        {{ isSubmitting ? 'Menyimpan Perubahan...' : 'Simpan Perubahan' }}
       </ion-button>
 
       <ion-button expand="block" fill="clear" color="medium" [routerLink]="['/detail-produk', productId]" style="margin-top: 8px;">

@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Product, ProductService } from '../../services/product.service';
 
 @Component({
@@ -20,8 +21,16 @@ export class EditProdukPage implements OnInit {
     'Minuman',
     'Kebersihan',
     'Bumbu Dapur',
-    'Lainnya'
+    'Lainnya',
   ];
+
+  imageType: string = 'URL';
+  base64Image: string = '';
+  cameraError: string = '';
+
+  isLoading: boolean = false;
+  isSubmitting: boolean = false;
+  loadError: string = '';
 
   errorNama: string = '';
   errorHargaBeli: string = '';
@@ -39,13 +48,13 @@ export class EditProdukPage implements OnInit {
     private router: Router,
     private fb: FormBuilder,
     private productService: ProductService
-  ) { }
+  ) {}
 
   ngOnInit() {
     this.initForm();
-    this.route.params.subscribe(params => {
+    this.route.params.subscribe(async (params) => {
       this.productId = Number(params['id']);
-      this.loadProductData();
+      await this.loadProductData();
     });
   }
 
@@ -57,12 +66,18 @@ export class EditProdukPage implements OnInit {
       hargaJual: [null],
       stok: [0],
       foto: [''],
-      deskripsi: ['']
+      deskripsi: [''],
     });
   }
 
-  private loadProductData() {
-    this.product = this.productService.getProductById(this.productId);
+  private async loadProductData() {
+    this.isLoading = true;
+    this.loadError = '';
+
+    const res = await this.productService.loadProductById(this.productId);
+    this.product = res.product;
+    this.loadError = res.errorMessage;
+
     if (this.product) {
       this.productForm = this.fb.group({
         nama: [this.product.nama],
@@ -71,10 +86,45 @@ export class EditProdukPage implements OnInit {
         hargaJual: [this.product.hargaJual],
         stok: [this.product.stok],
         foto: [this.product.foto],
-        deskripsi: [this.product.deskripsi]
+        deskripsi: [this.product.deskripsi],
       });
       this.checkPriceLoss();
     }
+
+    this.isLoading = false;
+  }
+
+  async captureImage() {
+    this.cameraError = '';
+    try {
+      const image = await Camera.getPhoto({
+        quality: 60,
+        allowEditing: false,
+        resultType: CameraResultType.Base64,
+        source: CameraSource.Camera,
+      });
+
+      if (image && image.base64String) {
+        this.base64Image = 'data:image/png;base64,' + image.base64String;
+      }
+    } catch (err: any) {
+      const msg = (err && err.message) ? String(err.message) : '';
+      const lower = msg.toLowerCase();
+      if (lower.includes('denied') || lower.includes('permission') || lower.includes('not allowed')) {
+        this.cameraError =
+          'Izin akses kamera ditolak. Aktifkan izin kamera pada browser/perangkat, atau gunakan pilihan URL Foto.';
+      } else if (lower.includes('cancel')) {
+        this.cameraError = 'Pengambilan foto dibatalkan oleh pengguna.';
+      } else {
+        this.cameraError =
+          'Kamera tidak tersedia atau gagal diakses (' + (msg || 'perangkat tidak mendukung') + '). Gunakan pilihan URL Foto.';
+      }
+    }
+  }
+
+  clearCapturedImage() {
+    this.base64Image = '';
+    this.cameraError = '';
   }
 
   checkPriceLoss() {
@@ -111,8 +161,7 @@ export class EditProdukPage implements OnInit {
 
     this.checkPriceLoss();
     if (this.isPriceLoss) {
-      this.errorHargaJual =
-        'Harga jual tidak boleh lebih kecil atau sama dengan harga beli!';
+      this.errorHargaJual = 'Harga jual tidak boleh lebih kecil atau sama dengan harga beli!';
       isValid = false;
     }
 
@@ -123,25 +172,60 @@ export class EditProdukPage implements OnInit {
       return;
     }
 
-    const success = this.productService.updateProduct(this.productId, {
-      nama: val.nama.trim(),
-      kategori: val.kategori,
-      hargaBeli: Number(val.hargaBeli),
-      hargaJual: Number(val.hargaJual),
-      stok: Number(val.stok),
-      foto: val.foto ? val.foto.trim() : '',
-      deskripsi: val.deskripsi ? val.deskripsi.trim() : ''
-    });
+    this.isSubmitting = true;
 
-    if (success) {
-      this.alertHeader = 'Berhasil';
-      this.alertMessage = `Data "${val.nama}" berhasil diperbarui!`;
-      this.isAlertOpen = true;
+    if (this.imageType === 'Camera' && this.base64Image) {
+      this.productService.uploadImage(val.nama.trim(), this.base64Image).subscribe({
+        next: (uploadRes: any) => {
+          const uploadedUrl =
+            uploadRes && uploadRes.result === 'success' && uploadRes.url ? uploadRes.url : '';
+          this.saveUpdatedProduct(val, uploadedUrl);
+        },
+        error: () => {
+          this.isSubmitting = false;
+          this.alertHeader = 'Gagal Upload Foto';
+          this.alertMessage = 'Tidak dapat mengunggah foto ke server. Periksa koneksi internet.';
+          this.isAlertOpen = true;
+        },
+      });
     } else {
-      this.alertHeader = 'Gagal';
-      this.alertMessage = 'Gagal memperbarui data produk.';
-      this.isAlertOpen = true;
+      const manualUrl = val.foto ? val.foto.trim() : '';
+      this.saveUpdatedProduct(val, manualUrl);
     }
+  }
+
+  private saveUpdatedProduct(val: any, fotoUrl: string) {
+    this.productService
+      .updateProduct(this.productId, {
+        nama: val.nama.trim(),
+        kategori: val.kategori,
+        hargaBeli: Number(val.hargaBeli),
+        hargaJual: Number(val.hargaJual),
+        stok: Number(val.stok),
+        foto: fotoUrl,
+        deskripsi: val.deskripsi ? val.deskripsi.trim() : '',
+      })
+      .subscribe({
+        next: async (res: any) => {
+          this.isSubmitting = false;
+          if (res && res.result === 'success') {
+            await this.productService.syncProductsFromServer();
+            this.alertHeader = 'Berhasil';
+            this.alertMessage = `Data "${val.nama}" berhasil diperbarui di server!`;
+            this.isAlertOpen = true;
+          } else {
+            this.alertHeader = 'Gagal';
+            this.alertMessage = (res && res.message) ? res.message : 'Gagal memperbarui data produk.';
+            this.isAlertOpen = true;
+          }
+        },
+        error: () => {
+          this.isSubmitting = false;
+          this.alertHeader = 'Koneksi Gagal';
+          this.alertMessage = 'Tidak dapat terhubung ke server untuk menyimpan perubahan.';
+          this.isAlertOpen = true;
+        },
+      });
   }
 
   onAlertDismiss() {

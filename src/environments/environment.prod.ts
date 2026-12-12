@@ -1,3 +1,4 @@
 export const environment = {
-  production: true
+  production: true,
+  apiBaseUrl: 'https://ubaya.fun/hybrid/160424168/simobile'
 };

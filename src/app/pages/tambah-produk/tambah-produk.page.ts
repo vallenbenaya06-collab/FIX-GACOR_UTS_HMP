@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { ProductService } from '../../services/product.service';
 
 @Component({
@@ -18,14 +19,19 @@ export class TambahProdukPage implements OnInit {
     'Minuman',
     'Kebersihan',
     'Bumbu Dapur',
-    'Lainnya'
+    'Lainnya',
   ];
+
+  imageType: string = 'URL';
+  base64Image: string = '';
+  cameraError: string = '';
 
   errorNama: string = '';
   errorHargaBeli: string = '';
   errorHargaJual: string = '';
   errorStok: string = '';
   isPriceLoss: boolean = false;
+  isSubmitting: boolean = false;
 
   isAlertOpen: boolean = false;
   alertHeader: string = '';
@@ -36,7 +42,7 @@ export class TambahProdukPage implements OnInit {
     private fb: FormBuilder,
     private productService: ProductService,
     private router: Router
-  ) { }
+  ) {}
 
   ngOnInit() {
     this.initForm();
@@ -50,8 +56,41 @@ export class TambahProdukPage implements OnInit {
       hargaJual: [null],
       stok: [0],
       foto: [''],
-      deskripsi: ['']
+      deskripsi: [''],
     });
+  }
+
+  async captureImage() {
+    this.cameraError = '';
+    try {
+      const image = await Camera.getPhoto({
+        quality: 60,
+        allowEditing: false,
+        resultType: CameraResultType.Base64,
+        source: CameraSource.Camera,
+      });
+
+      if (image && image.base64String) {
+        this.base64Image = 'data:image/png;base64,' + image.base64String;
+      }
+    } catch (err: any) {
+      const msg = (err && err.message) ? String(err.message) : '';
+      const lower = msg.toLowerCase();
+      if (lower.includes('denied') || lower.includes('permission') || lower.includes('not allowed')) {
+        this.cameraError =
+          'Izin akses kamera ditolak. Aktifkan izin kamera pada browser/perangkat, atau gunakan pilihan URL Foto.';
+      } else if (lower.includes('cancel')) {
+        this.cameraError = 'Pengambilan foto dibatalkan oleh pengguna.';
+      } else {
+        this.cameraError =
+          'Kamera tidak tersedia atau gagal diakses (' + (msg || 'perangkat tidak mendukung') + '). Gunakan pilihan URL Foto.';
+      }
+    }
+  }
+
+  clearCapturedImage() {
+    this.base64Image = '';
+    this.cameraError = '';
   }
 
   checkPriceLoss() {
@@ -88,8 +127,7 @@ export class TambahProdukPage implements OnInit {
 
     this.checkPriceLoss();
     if (this.isPriceLoss) {
-      this.errorHargaJual =
-        'Harga jual tidak boleh lebih kecil atau sama dengan harga beli!';
+      this.errorHargaJual = 'Harga jual tidak boleh lebih kecil atau sama dengan harga beli!';
       isValid = false;
     }
 
@@ -100,19 +138,60 @@ export class TambahProdukPage implements OnInit {
       return;
     }
 
-    this.productService.addProduct({
-      nama: val.nama.trim(),
-      kategori: val.kategori,
-      hargaBeli: Number(val.hargaBeli),
-      hargaJual: Number(val.hargaJual),
-      stok: Number(val.stok),
-      foto: val.foto ? val.foto.trim() : '',
-      deskripsi: val.deskripsi ? val.deskripsi.trim() : ''
-    });
+    this.isSubmitting = true;
 
-    this.alertHeader = 'Berhasil';
-    this.alertMessage = `Produk "${val.nama}" berhasil ditambahkan ke katalog!`;
-    this.isAlertOpen = true;
+    if (this.imageType === 'Camera' && this.base64Image) {
+      this.productService.uploadImage(val.nama.trim(), this.base64Image).subscribe({
+        next: (uploadRes: any) => {
+          const uploadedUrl =
+            uploadRes && uploadRes.result === 'success' && uploadRes.url ? uploadRes.url : '';
+          this.saveProductToApi(val, uploadedUrl);
+        },
+        error: () => {
+          this.isSubmitting = false;
+          this.alertHeader = 'Gagal Upload Foto';
+          this.alertMessage = 'Tidak dapat mengunggah foto ke server. Periksa koneksi internet atau gunakan URL Foto.';
+          this.isAlertOpen = true;
+        },
+      });
+    } else {
+      const manualUrl = val.foto ? val.foto.trim() : '';
+      this.saveProductToApi(val, manualUrl);
+    }
+  }
+
+  private saveProductToApi(val: any, fotoUrl: string) {
+    this.productService
+      .addProduct({
+        nama: val.nama.trim(),
+        kategori: val.kategori,
+        hargaBeli: Number(val.hargaBeli),
+        hargaJual: Number(val.hargaJual),
+        stok: Number(val.stok),
+        foto: fotoUrl,
+        deskripsi: val.deskripsi ? val.deskripsi.trim() : '',
+      })
+      .subscribe({
+        next: async (res: any) => {
+          this.isSubmitting = false;
+          if (res && res.result === 'success') {
+            await this.productService.syncProductsFromServer();
+            this.alertHeader = 'Berhasil';
+            this.alertMessage = `Produk "${val.nama}" berhasil disimpan ke database server!`;
+            this.isAlertOpen = true;
+          } else {
+            this.alertHeader = 'Gagal Menyimpan';
+            this.alertMessage = (res && res.message) ? res.message : 'Gagal menyimpan produk ke server.';
+            this.isAlertOpen = true;
+          }
+        },
+        error: () => {
+          this.isSubmitting = false;
+          this.alertHeader = 'Koneksi Gagal';
+          this.alertMessage = 'Tidak dapat terhubung ke server API. Pastikan perangkat online saat menambah produk.';
+          this.isAlertOpen = true;
+        },
+      });
   }
 
   onAlertDismiss() {

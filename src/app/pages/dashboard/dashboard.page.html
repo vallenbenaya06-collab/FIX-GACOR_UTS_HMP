@@ -16,6 +16,24 @@
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
+  <ion-refresher slot="fixed" (ionRefresh)="handleRefresh($event)">
+    <ion-refresher-content pullingText="Tarik untuk sinkronkan data..."></ion-refresher-content>
+  </ion-refresher>
+
+  <!-- Loading Indicator -->
+  <div *ngIf="isLoading" style="text-align: center; padding: 14px 0;">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--ion-color-medium);">Memuat data toko dari server...</p>
+  </div>
+
+  <!-- Pesan Cache / Error -->
+  <ion-card *ngIf="errorMessage" color="warning" style="margin: 0 0 12px 0; border-radius: 10px;">
+    <ion-card-content style="padding: 10px 14px; font-size: 0.82rem; color: #000; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+      <span>{{ errorMessage }}</span>
+      <ion-button size="small" fill="solid" color="dark" (click)="refreshDashboardData()">Coba Lagi</ion-button>
+    </ion-card-content>
+  </ion-card>
+
   <!-- Kartu Ucapan Selamat Datang Bu Marni & Animasi -->
   <ion-card id="dashboardHeaderCard" color="primary" style="margin: 0 0 16px 0; border-radius: 14px;">
     <ion-card-header>
@@ -129,6 +147,12 @@
         <ion-button expand="block" fill="outline" color="primary" routerLink="/tabs/transaksi" shape="round">
           <ion-icon slot="start" name="receipt"></ion-icon>
           Riwayat Nota
+        </ion-button>
+      </ion-col>
+      <ion-col size="12">
+        <ion-button expand="block" fill="outline" color="secondary" routerLink="/peta-cabang" shape="round">
+          <ion-icon slot="start" name="map"></ion-icon>
+          Lihat Peta Cabang Toko
         </ion-button>
       </ion-col>
     </ion-row>

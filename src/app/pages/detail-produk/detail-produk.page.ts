@@ -20,6 +20,10 @@ export class DetailProdukPage implements OnInit {
   profitMarginPercent: string = '0';
   totalPotentialProfit: number = 0;
 
+  isLoading: boolean = false;
+  isDeleting: boolean = false;
+  errorMessage: string = '';
+
   isAlertOpen: boolean = false;
   alertHeader: string = '';
   alertMessage: string = '';
@@ -35,23 +39,31 @@ export class DetailProdukPage implements OnInit {
 
   ngOnInit() {
     this.defaultImage = this.productService.DEFAULT_IMAGE;
-    this.route.params.subscribe(params => {
+    this.route.params.subscribe(async (params) => {
       this.productId = Number(params['id']);
-      this.loadProduct();
+      await this.loadProduct();
     });
   }
 
-  ionViewWillEnter() {
-    this.loadProduct();
+  async ionViewWillEnter() {
     this.totalCartItems = this.cartService.getTotalItemCount();
+    if (this.productId > 0) {
+      await this.loadProduct();
+    }
   }
 
   ionViewDidEnter() {
     this.playImageAnimation();
   }
 
-  loadProduct() {
-    this.product = this.productService.getProductById(this.productId);
+  async loadProduct() {
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    const res = await this.productService.loadProductById(this.productId);
+    this.product = res.product;
+    this.errorMessage = res.errorMessage;
+
     if (this.product) {
       this.profitPerUnit = this.product.hargaJual - this.product.hargaBeli;
       if (this.product.hargaBeli > 0) {
@@ -62,6 +74,8 @@ export class DetailProdukPage implements OnInit {
       }
       this.totalPotentialProfit = this.profitPerUnit * this.product.stok;
     }
+
+    this.isLoading = false;
   }
 
   playImageAnimation() {
@@ -102,22 +116,47 @@ export class DetailProdukPage implements OnInit {
 
   confirmDelete() {
     this.alertHeader = 'Konfirmasi Hapus';
-    this.alertMessage = 'Apakah Anda yakin ingin menghapus produk "' + (this.product ? this.product.nama : '') + '" dari katalog?';
+    this.alertMessage =
+      'Apakah Anda yakin ingin menghapus produk "' + (this.product ? this.product.nama : '') + '" dari database server?';
     this.alertButtons = [
       {
         text: 'Batal',
-        role: 'cancel'
+        role: 'cancel',
       },
       {
         text: 'Hapus',
         role: 'destructive',
         handler: () => {
-          this.productService.deleteProduct(this.productId);
-          this.router.navigate(['/tabs/produk']);
-        }
-      }
+          this.executeDelete();
+        },
+      },
     ];
     this.isAlertOpen = true;
+  }
+
+  executeDelete() {
+    this.isDeleting = true;
+    this.productService.deleteProduct(this.productId).subscribe({
+      next: async (res: any) => {
+        this.isDeleting = false;
+        if (res && res.result === 'success') {
+          await this.productService.syncProductsFromServer();
+          this.router.navigate(['/tabs/produk']);
+        } else {
+          this.alertHeader = 'Gagal Menghapus';
+          this.alertMessage = (res && res.message) ? res.message : 'Gagal menghapus produk dari server.';
+          this.alertButtons = ['OK'];
+          this.isAlertOpen = true;
+        }
+      },
+      error: () => {
+        this.isDeleting = false;
+        this.alertHeader = 'Koneksi Gagal';
+        this.alertMessage = 'Tidak dapat terhubung ke server untuk menghapus produk. Pastikan perangkat online.';
+        this.alertButtons = ['OK'];
+        this.isAlertOpen = true;
+      },
+    });
   }
 
   onAlertDismiss() {

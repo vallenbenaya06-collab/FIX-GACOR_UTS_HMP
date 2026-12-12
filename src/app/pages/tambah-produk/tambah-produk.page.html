@@ -101,20 +101,57 @@
         </ion-note>
       </div>
 
-      <!-- Field 6: URL Foto (Opsional) -->
+      <!-- Field 6: Sumber Foto (Kamera Perangkat / URL Manual) -->
       <ion-item>
-        <ion-input 
-          formControlName="foto" 
-          type="url" 
-          label="URL Foto Produk (Opsional)" 
-          labelPlacement="stacked" 
-          placeholder="https://example.com/foto.jpg">
-        </ion-input>
+        <ion-label position="stacked">Sumber Foto Produk</ion-label>
+        <ion-segment
+          [(ngModel)]="imageType"
+          [ngModelOptions]="{ standalone: true }"
+          style="margin-top: 8px; margin-bottom: 6px;">
+          <ion-segment-button value="URL">
+            <ion-label>URL Foto</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="Camera">
+            <ion-label>Ambil Kamera</ion-label>
+          </ion-segment-button>
+        </ion-segment>
       </ion-item>
-      <div class="ion-padding-start" style="padding-bottom: 4px;">
-        <ion-note color="medium" style="font-size: 0.75rem;">
-          Boleh dikosongkan jika belum sempat difoto. Sistem akan menampilkan gambar default toko secara otomatis.
-        </ion-note>
+
+      <div *ngIf="imageType === 'URL'">
+        <ion-item>
+          <ion-input
+            formControlName="foto"
+            type="url"
+            label="URL Foto Produk (Opsional)"
+            labelPlacement="stacked"
+            placeholder="https://example.com/foto.jpg">
+          </ion-input>
+        </ion-item>
+        <div class="ion-padding-start" style="padding-bottom: 4px;">
+          <ion-note color="medium" style="font-size: 0.75rem;">
+            Boleh dikosongkan jika belum sempat difoto. Sistem akan menampilkan gambar default toko secara otomatis.
+          </ion-note>
+        </div>
+      </div>
+
+      <div *ngIf="imageType === 'Camera'" class="ion-padding">
+        <ion-button expand="block" color="secondary" shape="round" (click)="captureImage()" type="button">
+          <ion-icon slot="start" name="camera-outline"></ion-icon>
+          Ambil Foto dari Kamera
+        </ion-button>
+
+        <div *ngIf="cameraError" style="margin-top: 8px; padding: 8px 10px; background: rgba(211, 47, 47, 0.1); border-radius: 6px;">
+          <ion-note color="danger" style="font-size: 0.8rem;">{{ cameraError }}</ion-note>
+        </div>
+
+        <div *ngIf="base64Image" style="margin-top: 10px; text-align: center;">
+          <img [src]="base64Image" alt="Preview Kamera" style="max-height: 180px; border-radius: 10px; border: 1px solid #ddd;" />
+          <div>
+            <ion-button size="small" fill="clear" color="danger" type="button" (click)="clearCapturedImage()">
+              Hapus Foto Kamera
+            </ion-button>
+          </div>
+        </div>
       </div>
 
       <!-- Field 7: Deskripsi Produk (Opsional) -->
@@ -131,9 +168,10 @@
 
     <!-- Tombol Simpan -->
     <div style="margin-top: 24px;">
-      <ion-button type="submit" expand="block" color="primary" size="large" shape="round">
-        <ion-icon slot="start" name="save-outline"></ion-icon>
-        Simpan ke Katalog
+      <ion-button type="submit" expand="block" color="primary" size="large" shape="round" [disabled]="isSubmitting">
+        <ion-spinner *ngIf="isSubmitting" name="crescent" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!isSubmitting" slot="start" name="save-outline"></ion-icon>
+        {{ isSubmitting ? 'Menyimpan ke Server...' : 'Simpan ke Katalog' }}
       </ion-button>
 
       <ion-button expand="block" fill="clear" color="medium" routerLink="/tabs/produk" style="margin-top: 8px;">

@@ -40,6 +40,14 @@ const routes: Routes = [
     loadChildren: () => import('./pages/tentang/tentang.module').then(m => m.TentangPageModule)
   },
   {
+    path: 'peta-cabang',
+    loadChildren: () => import('./pages/peta-cabang/peta-cabang.module').then(m => m.PetaCabangPageModule)
+  },
+  {
+    path: 'offline',
+    loadChildren: () => import('./pages/offline/offline.module').then(m => m.OfflinePageModule)
+  },
+  {
     path: '**',
     redirectTo: 'tabs'
   }

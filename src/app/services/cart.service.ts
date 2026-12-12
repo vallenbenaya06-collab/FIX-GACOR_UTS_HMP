@@ -6,13 +6,72 @@ export interface CartItem {
   kuantitas: number;
 }
 
+export interface CheckoutPreferences {
+  metodePembayaran: string;
+  branchId: number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class CartService {
+  private readonly CART_STORAGE_KEY = 'simobile_cart';
+  private readonly PREF_STORAGE_KEY = 'simobile_checkout_prefs';
+
   public items: CartItem[] = [];
 
-  constructor() {}
+  constructor() {
+    this.loadCartFromStorage();
+  }
+
+  private loadCartFromStorage(): void {
+    try {
+      const raw = localStorage.getItem(this.CART_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          this.items = parsed;
+        }
+      }
+    } catch (e) {
+      this.items = [];
+    }
+  }
+
+  private saveCartToStorage(): void {
+    try {
+      localStorage.setItem(this.CART_STORAGE_KEY, JSON.stringify(this.items));
+    } catch (e) {
+      console.warn('Gagal menyimpan keranjang ke localStorage:', e);
+    }
+  }
+
+  saveCheckoutPrefs(metodePembayaran: string, branchId: number): void {
+    try {
+      localStorage.setItem(
+        this.PREF_STORAGE_KEY,
+        JSON.stringify({ metodePembayaran, branchId })
+      );
+    } catch (e) {
+      console.warn('Gagal menyimpan preferensi checkout:', e);
+    }
+  }
+
+  getCheckoutPrefs(): CheckoutPreferences {
+    try {
+      const raw = localStorage.getItem(this.PREF_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          metodePembayaran: parsed.metodePembayaran || 'Tunai',
+          branchId: Number(parsed.branchId) || 1,
+        };
+      }
+    } catch (e) {
+      // Abaikan jika JSON rusak
+    }
+    return { metodePembayaran: 'Tunai', branchId: 1 };
+  }
 
   getCart(): CartItem[] {
     return this.items;
@@ -34,25 +93,26 @@ export class CartService {
     if (existingIndex !== -1) {
       const currentQty = this.items[existingIndex].kuantitas;
       if (currentQty + kuantitas > product.stok) {
-        return { 
-          success: false, 
-          message: `Maksimal stok tersedia hanya ${product.stok} unit!` 
+        return {
+          success: false,
+          message: `Maksimal stok tersedia hanya ${product.stok} unit!`,
         };
       }
       this.items[existingIndex].kuantitas += kuantitas;
     } else {
       if (kuantitas > product.stok) {
-        return { 
-          success: false, 
-          message: `Maksimal stok tersedia hanya ${product.stok} unit!` 
+        return {
+          success: false,
+          message: `Maksimal stok tersedia hanya ${product.stok} unit!`,
         };
       }
       this.items.push({
         product: product,
-        kuantitas: kuantitas
+        kuantitas: kuantitas,
       });
     }
 
+    this.saveCartToStorage();
     return { success: true, message: `${product.nama} berhasil ditambahkan ke keranjang.` };
   }
 
@@ -67,6 +127,7 @@ export class CartService {
           return false;
         }
         this.items[i].kuantitas = newQty;
+        this.saveCartToStorage();
         return true;
       }
     }
@@ -80,10 +141,12 @@ export class CartService {
         break;
       }
     }
+    this.saveCartToStorage();
   }
 
   clearCart(): void {
     this.items = [];
+    this.saveCartToStorage();
   }
 
   getTotalItemCount(): number {

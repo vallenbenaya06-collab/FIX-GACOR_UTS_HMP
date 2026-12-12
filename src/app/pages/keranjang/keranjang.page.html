@@ -74,13 +74,31 @@
       </ion-card-header>
       <ion-card-content style="padding: 0 14px 14px;">
         <ion-list lines="none">
+          <!-- Cabang Toko -->
+          <ion-item style="--padding-start: 0;">
+            <ion-select label="Cabang Toko" labelPlacement="stacked" [(ngModel)]="selectedBranchId" (ionChange)="onPreferenceChange()" interface="popover">
+              <ion-select-option *ngFor="let b of branches" [value]="b.id">{{ b.nama }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+
           <!-- Metode Pembayaran -->
           <ion-item style="--padding-start: 0;">
-            <ion-select label="Metode Pembayaran" labelPlacement="stacked" [(ngModel)]="metodePembayaran" interface="popover">
+            <ion-select label="Metode Pembayaran" labelPlacement="stacked" [(ngModel)]="metodePembayaran" (ionChange)="onPreferenceChange()" interface="popover">
               <ion-select-option value="Tunai">Uang Tunai (Cash)</ion-select-option>
               <ion-select-option value="QRIS">QRIS / E-Wallet</ion-select-option>
               <ion-select-option value="Transfer">Transfer Bank</ion-select-option>
             </ion-select>
+          </ion-item>
+
+          <!-- Data Pelanggan (untuk Nested JSON Transaksi) -->
+          <ion-item style="--padding-start: 0;">
+            <ion-input label="Nama Pelanggan (Opsional)" labelPlacement="stacked" placeholder="Default: Pelanggan Umum" [(ngModel)]="pelangganNama"></ion-input>
+          </ion-item>
+          <ion-item style="--padding-start: 0;">
+            <ion-input label="No. Telepon Pelanggan (Opsional)" labelPlacement="stacked" type="tel" placeholder="Contoh: 0812..." [(ngModel)]="pelangganTelepon"></ion-input>
+          </ion-item>
+          <ion-item style="--padding-start: 0;">
+            <ion-input label="Alamat Pelanggan (Opsional)" labelPlacement="stacked" placeholder="Contoh: Surabaya" [(ngModel)]="pelangganAlamat"></ion-input>
           </ion-item>
 
           <!-- Catatan Transaksi -->
@@ -109,10 +127,12 @@
           color="primary" 
           size="large" 
           shape="round" 
+          [disabled]="isSubmitting"
           (click)="konfirmasiTransaksi()"
           style="margin-top: 14px;">
-          <ion-icon slot="start" name="checkmark-done-circle"></ion-icon>
-          Konfirmasi Transaksi
+          <ion-spinner *ngIf="isSubmitting" name="crescent" slot="start"></ion-spinner>
+          <ion-icon *ngIf="!isSubmitting" slot="start" name="checkmark-done-circle"></ion-icon>
+          {{ isSubmitting ? 'Memproses Transaksi...' : 'Konfirmasi Transaksi' }}
         </ion-button>
       </ion-card-content>
     </ion-card>

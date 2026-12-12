@@ -13,12 +13,15 @@ import { CartService } from '../../services/cart.service';
 export class DashboardPage implements OnInit {
   currentDate: Date = new Date();
 
-  // Data ringkasan untuk interpolation binding
   totalProduk: number = 0;
   totalTransaksiHariIni = { count: 0, totalRupiah: 0, totalUntung: 0 };
   produkTerlaris: { nama: string; totalTerjual: number } | null = null;
   criticalStockProducts: Product[] = [];
   totalCartItems: number = 0;
+
+  isLoading: boolean = false;
+  fromCache: boolean = false;
+  errorMessage: string = '';
 
   constructor(
     public productService: ProductService,
@@ -27,52 +30,61 @@ export class DashboardPage implements OnInit {
     private animationCtrl: AnimationController
   ) {}
 
-  ngOnInit() {
-    this.refreshDashboardData();
+  ngOnInit() {}
+
+  async ionViewWillEnter() {
+    this.totalCartItems = this.cartService.getTotalItemCount();
+    await this.refreshDashboardData();
   }
 
-  // Lifecycle Ionic: dipanggil setiap kali tab dashboard aktif/dibuka kembali
-  ionViewWillEnter() {
-    this.refreshDashboardData();
-  }
-
-  // Lifecycle Ionic: menjalankan animasi custom saat halaman selesai ditampilkan
   ionViewDidEnter() {
     this.playDashboardAnimation();
   }
 
-  refreshDashboardData() {
-    this.totalProduk = this.productService.getTotalProductCount();
-    this.totalTransaksiHariIni = this.transactionService.getTotalTransaksiHariIni();
-    this.produkTerlaris = this.transactionService.getProdukTerlaris();
+  async handleRefresh(event: any) {
+    await this.refreshDashboardData();
+    event.target.complete();
+  }
+
+  async refreshDashboardData() {
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    const prodRes = await this.productService.loadProducts();
+    const trxRes = await this.transactionService.loadTransactions();
+
+    const prods = prodRes.products;
+    const trxs = trxRes.transactions;
+
+    this.totalProduk = prods.length;
+    this.totalTransaksiHariIni = this.transactionService.getTotalTransaksiHariIni(trxs);
+    this.produkTerlaris = this.transactionService.getProdukTerlaris(trxs);
     this.totalCartItems = this.cartService.getTotalItemCount();
 
-    const prods = this.productService.getProducts();
     const critical: Product[] = [];
     for (let i = 0; i < prods.length; i++) {
       if (prods[i].stok <= 5) {
         critical.push(prods[i]);
       }
-      if (prods[i].stok > 5) {
-        critical.splice(i, 1);
-      }
     }
     this.criticalStockProducts = critical;
+
+    this.fromCache = prodRes.fromCache || trxRes.fromCache;
+    this.errorMessage = prodRes.errorMessage || trxRes.errorMessage;
+    this.isLoading = false;
   }
 
-  // Format tanggal Indonesia tanpa if/switch menggunakan array
   today_ind(): string {
     const dH = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
     const dB = [
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
     ];
     const d = dH[this.currentDate.getDay()];
     const m = dB[this.currentDate.getMonth()];
     return `${d}, ${this.currentDate.getDate()} ${m} ${this.currentDate.getFullYear()}`;
   }
 
-  // Animasi custom menggunakan AnimationController
   playDashboardAnimation() {
     const cardEl = document.querySelector('#dashboardHeaderCard') as HTMLElement;
     if (cardEl) {

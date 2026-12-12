@@ -2,6 +2,8 @@ import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { CartItem, CartService } from '../../services/cart.service';
 import { TransactionService } from '../../services/transaction.service';
+import { ProductService } from '../../services/product.service';
+import { Branch, BranchService } from '../../services/branch.service';
 
 @Component({
   selector: 'app-keranjang',
@@ -11,11 +13,18 @@ import { TransactionService } from '../../services/transaction.service';
 })
 export class KeranjangPage implements OnInit {
   cartItems: CartItem[] = [];
+  branches: Branch[] = [];
+
   metodePembayaran: string = 'Tunai';
+  selectedBranchId: number = 1;
+  pelangganNama: string = '';
+  pelangganTelepon: string = '';
+  pelangganAlamat: string = '';
   catatanTransaksi: string = '';
 
   totalBelanja: number = 0;
   totalItemsCount: number = 0;
+  isSubmitting: boolean = false;
 
   isAlertOpen: boolean = false;
   alertHeader: string = '';
@@ -25,21 +34,32 @@ export class KeranjangPage implements OnInit {
   constructor(
     public cartService: CartService,
     private transactionService: TransactionService,
+    private productService: ProductService,
+    private branchService: BranchService,
     private router: Router
   ) {}
 
   ngOnInit() {
+    const prefs = this.cartService.getCheckoutPrefs();
+    this.metodePembayaran = prefs.metodePembayaran;
+    this.selectedBranchId = prefs.branchId;
     this.refreshCart();
   }
 
-  ionViewWillEnter() {
+  async ionViewWillEnter() {
     this.refreshCart();
+    const res = await this.branchService.loadBranches();
+    this.branches = res.branches;
   }
 
   refreshCart() {
     this.cartItems = this.cartService.getCart();
     this.totalBelanja = this.cartService.getTotalBelanja();
     this.totalItemsCount = this.cartService.getTotalItemCount();
+  }
+
+  onPreferenceChange() {
+    this.cartService.saveCheckoutPrefs(this.metodePembayaran, this.selectedBranchId);
   }
 
   incrementQty(item: CartItem) {
@@ -85,18 +105,52 @@ export class KeranjangPage implements OnInit {
       return;
     }
 
-    const trx = this.transactionService.checkout(
-      this.cartItems,
-      this.metodePembayaran,
-      this.catatanTransaksi
-    );
+    this.cartService.saveCheckoutPrefs(this.metodePembayaran, this.selectedBranchId);
+    this.isSubmitting = true;
 
-    this.refreshCart();
-    this.catatanTransaksi = '';
+    this.transactionService
+      .checkout(
+        this.cartItems,
+        this.metodePembayaran,
+        this.catatanTransaksi,
+        {
+          nama: this.pelangganNama.trim() || 'Pelanggan Umum',
+          telepon: this.pelangganTelepon.trim() || '-',
+          alamat: this.pelangganAlamat.trim() || 'Surabaya',
+        },
+        this.selectedBranchId
+      )
+      .subscribe({
+        next: async (res: any) => {
+          this.isSubmitting = false;
+          if (res && res.result === 'success' && res.transaction) {
+            this.cartService.clearCart();
+            this.refreshCart();
+            this.pelangganNama = '';
+            this.pelangganTelepon = '';
+            this.pelangganAlamat = '';
+            this.catatanTransaksi = '';
 
-    this.alertHeader = 'Transaksi Berhasil';
-    this.alertMessage = 'Transaksi berhasil disimpan dengan No. Nota: ' + trx.id;
-    this.isAlertOpen = true;
+            await this.productService.syncProductsFromServer();
+            await this.transactionService.loadTransactions();
+
+            this.alertHeader = 'Transaksi Berhasil';
+            this.alertMessage = 'Transaksi tersimpan ke server dengan No. Nota: ' + res.transaction.id;
+            this.isAlertOpen = true;
+          } else {
+            this.alertHeader = 'Gagal Checkout';
+            this.alertMessage = (res && res.message) ? res.message : 'Gagal memproses transaksi di server.';
+            this.isAlertOpen = true;
+          }
+        },
+        error: () => {
+          this.isSubmitting = false;
+          this.alertHeader = 'Koneksi Gagal';
+          this.alertMessage =
+            'Tidak dapat mengirim transaksi ke server. Data keranjang tetap aman tersimpan di Local Storage.';
+          this.isAlertOpen = true;
+        },
+      });
   }
 
   onAlertDismiss() {

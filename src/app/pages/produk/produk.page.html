@@ -39,6 +39,30 @@
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
+  <ion-refresher slot="fixed" (ionRefresh)="handleRefresh($event)">
+    <ion-refresher-content pullingText="Tarik untuk sinkronkan katalog..."></ion-refresher-content>
+  </ion-refresher>
+
+  <!-- Loading Indicator -->
+  <div *ngIf="isLoading" style="text-align: center; padding: 20px 0;">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p style="font-size: 0.82rem; color: var(--ion-color-medium);">Memuat katalog produk dari server...</p>
+  </div>
+
+  <!-- Banner Cache Offline / Error -->
+  <ion-card *ngIf="!isLoading && errorMessage" [color]="fromCache ? 'warning' : 'danger'" style="margin: 0 0 12px 0; border-radius: 10px;">
+    <ion-card-content style="padding: 10px 14px; font-size: 0.82rem;">
+      <div>{{ errorMessage }}</div>
+      <div *ngIf="lastSync" style="font-size: 0.75rem; margin-top: 2px; opacity: 0.85;">
+        Terakhir sinkron: {{ lastSync }}
+      </div>
+      <div style="margin-top: 8px; display: flex; gap: 8px;">
+        <ion-button size="small" color="light" (click)="loadProductsFromService()">Coba Lagi</ion-button>
+        <ion-button *ngIf="!fromCache" size="small" fill="outline" color="light" routerLink="/offline">Status Offline</ion-button>
+      </div>
+    </ion-card-content>
+  </ion-card>
+
   <!-- Status Hasil Pencarian -->
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
     <ion-note color="medium" style="font-size: 0.85rem;">
@@ -48,7 +72,7 @@
   </div>
 
   <!-- State Jika Produk Tidak Ditemukan -->
-  <ion-card *ngIf="filteredProducts.length === 0" color="light" style="text-align: center; padding: 24px; border-radius: 12px;">
+  <ion-card *ngIf="!isLoading && filteredProducts.length === 0" color="light" style="text-align: center; padding: 24px; border-radius: 12px;">
     <ion-icon name="search-outline" color="medium" style="font-size: 3rem;"></ion-icon>
     <ion-card-title style="font-size: 1.1rem; margin-top: 10px;">Produk Tidak Ditemukan</ion-card-title>
     <ion-card-content style="color: var(--ion-color-medium);">

@@ -13,31 +13,46 @@ export class TransaksiPage implements OnInit {
   totalOmzet: number = 0;
   totalUntung: number = 0;
 
+  isLoading: boolean = false;
+  fromCache: boolean = false;
+  errorMessage: string = '';
+
   constructor(
     private transactionService: TransactionService,
     private router: Router
   ) {}
 
-  ngOnInit() {
-    this.refreshTransactions();
+  ngOnInit() {}
+
+  async ionViewWillEnter() {
+    await this.refreshTransactions();
   }
 
-  ionViewWillEnter() {
-    this.refreshTransactions();
+  async handleRefresh(event: any) {
+    await this.refreshTransactions();
+    event.target.complete();
   }
 
-  refreshTransactions() {
-    this.transactions = this.transactionService.getTransactions();
+  async refreshTransactions() {
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    const res = await this.transactionService.loadTransactions();
+    this.transactions = res.transactions;
+    this.fromCache = res.fromCache;
+    this.errorMessage = res.errorMessage;
     this.calculateTotals();
+
+    this.isLoading = false;
   }
 
   calculateTotals() {
     let omzet = 0;
     let untung = 0;
     for (let i = 0; i < this.transactions.length; i++) {
-      omzet += this.transactions[i].totalBayar;
+      omzet += Number(this.transactions[i].totalBayar || 0);
       if (this.transactions[i].totalUntung) {
-        untung += this.transactions[i].totalUntung;
+        untung += Number(this.transactions[i].totalUntung);
       }
     }
     this.totalOmzet = omzet;
@@ -51,7 +66,10 @@ export class TransaksiPage implements OnInit {
   formatDate(date: any): string {
     const d = new Date(date);
     const daftarHari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const daftarBulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const daftarBulan = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    ];
     return daftarHari[d.getDay()] + ', ' + d.getDate() + ' ' + daftarBulan[d.getMonth()] + ' ' + d.getFullYear();
   }
 

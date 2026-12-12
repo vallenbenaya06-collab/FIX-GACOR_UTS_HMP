@@ -1,0 +1,73 @@
+<ion-header [translucent]="true">
+  <ion-toolbar color="primary">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/profil"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Peta Cabang Toko</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  <div *ngIf="isLoading" style="text-align: center; padding: 24px 0;">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p style="font-size: 0.85rem; color: var(--ion-color-medium);">Memuat lokasi cabang Toko Makmur Jaya...</p>
+  </div>
+
+  <ion-card *ngIf="errorMessage" color="warning" style="margin: 0 0 12px 0; border-radius: 10px;">
+    <ion-card-content style="padding: 10px 14px; font-size: 0.82rem; color: #000;">
+      {{ errorMessage }}
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card *ngIf="geoMessage" color="light" style="margin: 0 0 12px 0; border-radius: 10px;">
+    <ion-card-content style="padding: 10px 14px; font-size: 0.82rem;">
+      {{ geoMessage }}
+    </ion-card-content>
+  </ion-card>
+
+  <!-- Kontainer Peta Leaflet -->
+  <div id="branchMap"></div>
+
+  <div style="display: flex; gap: 8px; margin-top: 10px;">
+    <ion-button expand="block" size="small" color="primary" style="flex: 1;" (click)="fitAllBranches()">
+      <ion-icon slot="start" name="expand-outline"></ion-icon>
+      Semua Cabang
+    </ion-button>
+    <ion-button expand="block" size="small" color="secondary" style="flex: 1;" (click)="locateMe()">
+      <ion-icon slot="start" name="locate-outline"></ion-icon>
+      Posisi Saya
+    </ion-button>
+  </div>
+
+  <div style="margin-top: 16px;">
+    <h3 style="font-weight: 700; margin: 0 0 8px 4px; font-size: 1rem;">
+      Daftar Lokasi Cabang Surabaya ({{ branches.length }})
+    </h3>
+    <p style="margin: 0 0 10px 4px; font-size: 0.8rem; color: var(--ion-color-medium);">
+      Klik salah satu cabang atau marker pada peta untuk melihat alamat dan jam operasional.
+    </p>
+
+    <ion-card
+      *ngFor="let branch of branches"
+      (click)="focusBranch(branch)"
+      style="margin: 0 0 10px 0; border-radius: 12px; cursor: pointer;">
+      <ion-item button lines="none">
+        <ion-icon slot="start" name="storefront" color="primary"></ion-icon>
+        <ion-label class="ion-text-wrap">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+            <h3 style="font-weight: 700; margin: 0;">{{ branch.nama }}</h3>
+            <ion-badge [color]="branch.tipe === 'Pusat' ? 'primary' : 'secondary'">
+              {{ branch.tipe }}
+            </ion-badge>
+          </div>
+          <p style="font-size: 0.82rem; margin-top: 4px;">{{ branch.alamat }}</p>
+          <p style="font-size: 0.78rem; color: var(--ion-color-medium); margin-top: 2px;">
+            Jam Buka: {{ branch.jamOperasional }} | Telp: {{ branch.telepon }}
+          </p>
+        </ion-label>
+      </ion-item>
+    </ion-card>
+  </div>
+
+  <div style="height: 24px;"></div>
+</ion-content>

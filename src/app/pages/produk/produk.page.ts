@@ -1,7 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { Product, ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
+import { NetworkService } from '../../services/network.service';
 
 @Component({
   selector: 'app-produk',
@@ -9,42 +11,77 @@ import { CartService } from '../../services/cart.service';
   styleUrls: ['./produk.page.scss'],
   standalone: false,
 })
-export class ProdukPage implements OnInit {
+export class ProdukPage implements OnInit, OnDestroy {
   searchQuery: string = '';
   selectedCategory: string = 'Semua';
   categories: string[] = [];
+  allProducts: Product[] = [];
   filteredProducts: Product[] = [];
   totalCartItems: number = 0;
   defaultImage: string = '';
+
+  isLoading: boolean = false;
+  fromCache: boolean = false;
+  errorMessage: string = '';
+  lastSync: string | null = null;
 
   isAlertOpen: boolean = false;
   alertMessage: string = '';
   public alertButtons: string[] = ['OK'];
 
+  private reconnectSub?: Subscription;
+
   constructor(
     public productService: ProductService,
     private cartService: CartService,
+    private networkService: NetworkService,
     private router: Router
   ) {}
 
   ngOnInit() {
     this.defaultImage = this.productService.DEFAULT_IMAGE;
-    this.refreshCategories();
-    this.filterProduk();
+    this.reconnectSub = this.networkService.reconnected$.subscribe(() => {
+      this.loadProductsFromService();
+    });
   }
 
-  ionViewWillEnter() {
+  async ionViewWillEnter() {
+    this.totalCartItems = this.cartService.getTotalItemCount();
+    await this.loadProductsFromService();
+  }
+
+  ngOnDestroy() {
+    if (this.reconnectSub) {
+      this.reconnectSub.unsubscribe();
+    }
+  }
+
+  async handleRefresh(event: any) {
+    await this.loadProductsFromService();
+    event.target.complete();
+  }
+
+  async loadProductsFromService() {
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    const res = await this.productService.loadProducts();
+    this.allProducts = res.products;
+    this.fromCache = res.fromCache;
+    this.errorMessage = res.errorMessage;
+    this.lastSync = res.lastSync;
+
     this.refreshCategories();
     this.filterProduk();
-    this.totalCartItems = this.cartService.getTotalItemCount();
+    this.isLoading = false;
   }
 
   refreshCategories() {
-    this.categories = this.productService.getCategories();
+    this.categories = this.productService.getCategories(this.allProducts);
   }
 
   filterProduk() {
-    let list = this.productService.getProducts();
+    let list = this.allProducts;
 
     if (this.selectedCategory && this.selectedCategory !== 'Semua') {
       const tempList: Product[] = [];

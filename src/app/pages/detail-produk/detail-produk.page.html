@@ -15,7 +15,20 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content [fullscreen]="true" class="ion-padding" *ngIf="product">
+<ion-content [fullscreen]="true" class="ion-padding" *ngIf="isLoading">
+  <div style="text-align: center; margin-top: 60px;">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p style="color: var(--ion-color-medium); font-size: 0.85rem;">Memuat rincian produk...</p>
+  </div>
+</ion-content>
+
+<ion-content [fullscreen]="true" class="ion-padding" *ngIf="!isLoading && product">
+  <ion-card *ngIf="errorMessage" color="warning" style="margin: 0 0 12px 0; border-radius: 10px;">
+    <ion-card-content style="padding: 10px 14px; font-size: 0.82rem; color: #000;">
+      {{ errorMessage }}
+    </ion-card-content>
+  </ion-card>
+
   <!-- Gambar Produk dengan Animasi & Property Binding Fallback -->
   <div style="width: 100%; height: 230px; border-radius: 14px; overflow: hidden; background: #eee; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.12);">
     <img 
@@ -122,9 +135,10 @@
         <ion-icon slot="start" name="create-outline"></ion-icon>
         Edit Produk
       </ion-button>
-      <ion-button expand="block" fill="outline" color="danger" style="flex: 1;" (click)="confirmDelete()" shape="round">
-        <ion-icon slot="start" name="trash-outline"></ion-icon>
-        Hapus
+      <ion-button expand="block" fill="outline" color="danger" style="flex: 1;" (click)="confirmDelete()" [disabled]="isDeleting" shape="round">
+        <ion-spinner *ngIf="isDeleting" name="crescent" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!isDeleting" slot="start" name="trash-outline"></ion-icon>
+        {{ isDeleting ? 'Menghapus...' : 'Hapus' }}
       </ion-button>
     </div>
   </div>
@@ -141,7 +155,7 @@
 </ion-content>
 
 <!-- Jika ID Tidak Ditemukan -->
-<ion-content *ngIf="!product" class="ion-padding" style="text-align: center;">
+<ion-content *ngIf="!isLoading && !product" class="ion-padding" style="text-align: center;">
   <div style="margin-top: 80px;">
     <ion-icon name="alert-circle-outline" color="danger" style="font-size: 4rem;"></ion-icon>
     <h2>Produk Tidak Ditemukan</h2>
