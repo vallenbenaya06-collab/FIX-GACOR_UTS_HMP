@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AnimationController } from '@ionic/angular';
 import { Product, ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-detail-produk',
@@ -20,6 +21,10 @@ export class DetailProdukPage implements OnInit {
   profitMarginPercent: string = '0';
   totalPotentialProfit: number = 0;
 
+  isLoading: boolean = false;
+  isDeleting: boolean = false;
+  errorMessage: string = '';
+
   isAlertOpen: boolean = false;
   alertHeader: string = '';
   alertMessage: string = '';
@@ -30,20 +35,23 @@ export class DetailProdukPage implements OnInit {
     private router: Router,
     public productService: ProductService,
     private cartService: CartService,
-    private animationCtrl: AnimationController
+    private dexieService: DexieService,
+    private animationCtrl: AnimationController,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
     this.defaultImage = this.productService.DEFAULT_IMAGE;
-    this.route.params.subscribe(params => {
+    this.route.params.subscribe((params) => {
       this.productId = Number(params['id']);
-      this.loadProduct();
     });
   }
 
   ionViewWillEnter() {
-    this.loadProduct();
     this.totalCartItems = this.cartService.getTotalItemCount();
+    if (this.productId > 0) {
+      this.loadProduct();
+    }
   }
 
   ionViewDidEnter() {
@@ -51,7 +59,39 @@ export class DetailProdukPage implements OnInit {
   }
 
   loadProduct() {
-    this.product = this.productService.getProductById(this.productId);
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    this.productService.productDetail(this.productId).subscribe({
+      next: (res: any) => {
+        if (res && res.id) {
+          this.product = res;
+          this.calculateProfit();
+        } else {
+          this.product = undefined;
+          this.errorMessage = (res && res.message) ? res.message : 'Produk tidak ditemukan.';
+        }
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getProductById(this.productId).then((cached) => {
+          if (cached) {
+            this.product = cached;
+            this.errorMessage = 'Menampilkan detail produk dari cache offline IndexedDB.';
+            this.calculateProfit();
+          } else {
+            this.product = undefined;
+            this.errorMessage = 'Produk tidak ditemukan atau perangkat sedang offline.';
+          }
+          this.isLoading = false;
+          this.cdr.markForCheck();
+        });
+      },
+    });
+  }
+
+  calculateProfit() {
     if (this.product) {
       this.profitPerUnit = this.product.hargaJual - this.product.hargaBeli;
       if (this.product.hargaBeli > 0) {
@@ -102,22 +142,48 @@ export class DetailProdukPage implements OnInit {
 
   confirmDelete() {
     this.alertHeader = 'Konfirmasi Hapus';
-    this.alertMessage = 'Apakah Anda yakin ingin menghapus produk "' + (this.product ? this.product.nama : '') + '" dari katalog?';
+    this.alertMessage =
+      'Apakah Anda yakin ingin menghapus produk "' + (this.product ? this.product.nama : '') + '" dari database server?';
     this.alertButtons = [
       {
         text: 'Batal',
-        role: 'cancel'
+        role: 'cancel',
       },
       {
         text: 'Hapus',
         role: 'destructive',
         handler: () => {
-          this.productService.deleteProduct(this.productId);
-          this.router.navigate(['/tabs/produk']);
-        }
-      }
+          this.executeDelete();
+        },
+      },
     ];
     this.isAlertOpen = true;
+  }
+
+  executeDelete() {
+    this.isDeleting = true;
+    this.productService.deleteProduct(this.productId).subscribe({
+      next: (res: any) => {
+        this.isDeleting = false;
+        if (res && res.result === 'success') {
+          this.router.navigate(['/tabs/produk']);
+        } else {
+          this.alertHeader = 'Gagal Menghapus';
+          this.alertMessage = (res && res.message) ? res.message : 'Gagal menghapus produk dari server.';
+          this.alertButtons = ['OK'];
+          this.isAlertOpen = true;
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.isDeleting = false;
+        this.alertHeader = 'Koneksi Gagal';
+        this.alertMessage = 'Tidak dapat terhubung ke server untuk menghapus produk. Pastikan perangkat online.';
+        this.alertButtons = ['OK'];
+        this.isAlertOpen = true;
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   onAlertDismiss() {

@@ -1,7 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { Product, ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
+import { NetworkService } from '../../services/network.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-produk',
@@ -13,9 +15,15 @@ export class ProdukPage implements OnInit {
   searchQuery: string = '';
   selectedCategory: string = 'Semua';
   categories: string[] = [];
+  allProducts: Product[] = [];
   filteredProducts: Product[] = [];
   totalCartItems: number = 0;
   defaultImage: string = '';
+
+  isLoading: boolean = false;
+  fromCache: boolean = false;
+  errorMessage: string = '';
+  lastSync: string = '';
 
   isAlertOpen: boolean = false;
   alertMessage: string = '';
@@ -24,27 +32,74 @@ export class ProdukPage implements OnInit {
   constructor(
     public productService: ProductService,
     private cartService: CartService,
-    private router: Router
+    private networkService: NetworkService,
+    private dexieService: DexieService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
     this.defaultImage = this.productService.DEFAULT_IMAGE;
-    this.refreshCategories();
-    this.filterProduk();
+    this.networkService.onReconnect(() => {
+      this.loadProductsFromService();
+    });
   }
 
   ionViewWillEnter() {
-    this.refreshCategories();
-    this.filterProduk();
     this.totalCartItems = this.cartService.getTotalItemCount();
+    this.loadProductsFromService();
+  }
+
+  loadProductsFromService() {
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.fromCache = false;
+
+    this.productService.productList().subscribe({
+      next: (data: any) => {
+        if (!data || data.result === 'error' || data.length === undefined) {
+          this.loadFromOfflineCache();
+          return;
+        }
+        this.allProducts = data;
+        this.dexieService.saveProducts(data);
+        this.lastSync = this.dexieService.getLastSync();
+        this.refreshCategories();
+        this.filterProduk();
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadFromOfflineCache();
+      },
+    });
+  }
+
+  loadFromOfflineCache() {
+    this.dexieService.getAllProducts().then((cached: Product[]) => {
+      this.lastSync = this.dexieService.getLastSync();
+      if (cached && cached.length > 0) {
+        this.allProducts = cached;
+        this.fromCache = true;
+        this.errorMessage = 'Koneksi terputus / server tidak terjangkau. Menampilkan cache offline terakhir.';
+      } else {
+        this.allProducts = [];
+        this.fromCache = false;
+        this.errorMessage = 'Gagal memuat data produk dari server dan belum ada data tersimpan di IndexedDB.';
+      }
+      this.refreshCategories();
+      this.filterProduk();
+      this.isLoading = false;
+      this.cdr.markForCheck();
+    });
   }
 
   refreshCategories() {
-    this.categories = this.productService.getCategories();
+    this.categories = this.productService.getCategories(this.allProducts);
   }
 
   filterProduk() {
-    let list = this.productService.getProducts();
+    let list = this.allProducts;
 
     if (this.selectedCategory && this.selectedCategory !== 'Semua') {
       const tempList: Product[] = [];
@@ -70,6 +125,12 @@ export class ProdukPage implements OnInit {
     }
 
     this.filteredProducts = list;
+  }
+
+  resetPencarian() {
+    this.searchQuery = '';
+    this.selectedCategory = 'Semua';
+    this.filterProduk();
   }
 
   addToCart(product: Product, event: Event) {
