@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { DexieService } from '../../services/dexie.service';
 import { NetworkService } from '../../services/network.service';
 import { ProductService } from '../../services/product.service';
@@ -11,11 +11,11 @@ import { TransactionService } from '../../services/transaction.service';
   standalone: false,
 })
 export class PengaturanPage implements OnInit {
-  private readonly DARK_MODE_KEY = 'simobile_dark_mode';
+  private DARK_MODE_KEY = 'simobile_dark_mode';
 
   isDarkMode: boolean = false;
   isOnline: boolean = true;
-  lastSyncProducts: string | null = null;
+  lastSyncProducts: string = '';
   cachedCount: number = 0;
   isSyncing: boolean = false;
   syncStatusMessage: string = '';
@@ -24,7 +24,8 @@ export class PengaturanPage implements OnInit {
     private networkService: NetworkService,
     private dexieService: DexieService,
     private productService: ProductService,
-    private transactionService: TransactionService
+    private transactionService: TransactionService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
@@ -33,15 +34,17 @@ export class PengaturanPage implements OnInit {
       document.documentElement.classList.contains('ion-palette-dark');
   }
 
-  async ionViewWillEnter() {
-    await this.refreshInfo();
+  ionViewWillEnter() {
+    this.refreshInfo();
   }
 
-  async refreshInfo() {
+  refreshInfo() {
     this.isOnline = this.networkService.getIsOnline();
-    this.lastSyncProducts = await this.dexieService.getLastSync('products');
-    const cached = await this.dexieService.getAllProducts();
-    this.cachedCount = cached ? cached.length : 0;
+    this.lastSyncProducts = this.dexieService.getLastSync();
+    this.dexieService.getAllProducts().then((cached) => {
+      this.cachedCount = cached ? cached.length : 0;
+      this.cdr.markForCheck();
+    });
   }
 
   toggleDarkMode(event: any) {
@@ -50,17 +53,29 @@ export class PengaturanPage implements OnInit {
     localStorage.setItem(this.DARK_MODE_KEY, this.isDarkMode ? 'true' : 'false');
   }
 
-  async syncNow() {
+  syncNow() {
     this.isSyncing = true;
     this.syncStatusMessage = '';
-    const ok = await this.productService.syncProductsFromServer();
-    await this.transactionService.loadTransactions();
-    await this.refreshInfo();
-    this.isSyncing = false;
-    if (ok) {
-      this.syncStatusMessage = 'Sinkronisasi data produk dan transaksi dengan server berhasil.';
-    } else {
-      this.syncStatusMessage = 'Gagal sinkronisasi. Periksa koneksi internet Anda.';
-    }
+
+    this.productService.productList().subscribe({
+      next: (prods: any) => {
+        this.dexieService.saveProducts(prods);
+        this.transactionService.transactionList().subscribe({
+          next: (trxs: any) => {
+            this.dexieService.saveTransactions(trxs);
+          },
+        });
+        this.isSyncing = false;
+        this.syncStatusMessage = 'Sinkronisasi data produk dan transaksi dengan server berhasil.';
+        this.refreshInfo();
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.isSyncing = false;
+        this.syncStatusMessage = 'Gagal sinkronisasi. Periksa koneksi internet Anda.';
+        this.refreshInfo();
+        this.cdr.markForCheck();
+      },
+    });
   }
 }

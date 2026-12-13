@@ -1,7 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ProductService } from '../../services/product.service';
 import { TransactionService } from '../../services/transaction.service';
 import { Branch, BranchService } from '../../services/branch.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-profil',
@@ -17,22 +18,55 @@ export class ProfilPage implements OnInit {
   constructor(
     private productService: ProductService,
     private transactionService: TransactionService,
-    private branchService: BranchService
+    private branchService: BranchService,
+    private dexieService: DexieService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {}
 
-  async ionViewWillEnter() {
-    await this.refreshStats();
+  ionViewWillEnter() {
+    this.refreshStats();
   }
 
-  async refreshStats() {
-    const prodRes = await this.productService.loadProducts();
-    const trxRes = await this.transactionService.loadTransactions();
-    const branchRes = await this.branchService.loadBranches();
+  refreshStats() {
+    this.productService.productList().subscribe({
+      next: (prods: any[]) => {
+        this.totalProduk = prods.length;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getAllProducts().then((cached) => {
+          this.totalProduk = cached.length;
+          this.cdr.markForCheck();
+        });
+      },
+    });
 
-    this.totalProduk = prodRes.products.length;
-    this.totalTransaksi = trxRes.transactions.length;
-    this.branches = branchRes.branches;
+    this.transactionService.transactionList().subscribe({
+      next: (trxs: any[]) => {
+        this.totalTransaksi = trxs.length;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getAllTransactions().then((cached) => {
+          this.totalTransaksi = cached.length;
+          this.cdr.markForCheck();
+        });
+      },
+    });
+
+    this.branchService.branchList().subscribe({
+      next: (data: Branch[]) => {
+        this.branches = (data && data.length > 0) ? data : this.branchService.DEFAULT_BRANCHES;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getAllBranches().then((cached: Branch[]) => {
+          this.branches = (cached && cached.length > 0) ? cached : this.branchService.DEFAULT_BRANCHES;
+          this.cdr.markForCheck();
+        });
+      },
+    });
   }
 }

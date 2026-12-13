@@ -16,6 +16,39 @@
     </ion-card-content>
   </ion-card>
 
+  <!-- Sumber Foto (Kamera Perangkat / URL Manual, pola Week 10) -->
+  <ion-card style="margin: 0 0 16px 0; border-radius: 12px;">
+    <ion-card-content style="padding: 12px 14px;">
+      <ion-label style="font-weight: 700; font-size: 0.9rem; display: block; margin-bottom: 8px;">
+        Sumber Foto Produk
+      </ion-label>
+      <ion-radio-group [(ngModel)]="imageType" style="display: flex; gap: 20px;">
+        <ion-radio value="URL" labelPlacement="end">URL Foto</ion-radio>
+        <ion-radio value="Camera" labelPlacement="end">Ambil Kamera</ion-radio>
+      </ion-radio-group>
+
+      <div *ngIf="imageType === 'Camera'" style="margin-top: 12px;">
+        <ion-button expand="block" color="secondary" shape="round" (click)="captureImage()" type="button">
+          <ion-icon slot="start" name="camera-outline"></ion-icon>
+          Ambil Foto dari Kamera
+        </ion-button>
+
+        <div *ngIf="cameraError" style="margin-top: 8px; padding: 8px 10px; background: rgba(211, 47, 47, 0.1); border-radius: 6px;">
+          <ion-note color="danger" style="font-size: 0.8rem;">{{ cameraError }}</ion-note>
+        </div>
+
+        <div *ngIf="base64Image" style="margin-top: 10px; text-align: center;">
+          <img [src]="base64Image" alt="Preview Kamera" style="max-height: 180px; border-radius: 10px; border: 1px solid #ddd;" />
+          <div>
+            <ion-button size="small" fill="clear" color="danger" type="button" (click)="clearCapturedImage()">
+              Hapus Foto Kamera
+            </ion-button>
+          </div>
+        </div>
+      </div>
+    </ion-card-content>
+  </ion-card>
+
   <!-- Reactive Form dengan Validasi Lengkap & Error Informatif -->
   <form [formGroup]="productForm" (ngSubmit)="onSubmit()">
     <ion-list lines="full" style="border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
@@ -101,22 +134,7 @@
         </ion-note>
       </div>
 
-      <!-- Field 6: Sumber Foto (Kamera Perangkat / URL Manual) -->
-      <ion-item>
-        <ion-label position="stacked">Sumber Foto Produk</ion-label>
-        <ion-segment
-          [(ngModel)]="imageType"
-          [ngModelOptions]="{ standalone: true }"
-          style="margin-top: 8px; margin-bottom: 6px;">
-          <ion-segment-button value="URL">
-            <ion-label>URL Foto</ion-label>
-          </ion-segment-button>
-          <ion-segment-button value="Camera">
-            <ion-label>Ambil Kamera</ion-label>
-          </ion-segment-button>
-        </ion-segment>
-      </ion-item>
-
+      <!-- Field 6: URL Foto (Jika mode URL) -->
       <div *ngIf="imageType === 'URL'">
         <ion-item>
           <ion-input
@@ -131,26 +149,6 @@
           <ion-note color="medium" style="font-size: 0.75rem;">
             Boleh dikosongkan jika belum sempat difoto. Sistem akan menampilkan gambar default toko secara otomatis.
           </ion-note>
-        </div>
-      </div>
-
-      <div *ngIf="imageType === 'Camera'" class="ion-padding">
-        <ion-button expand="block" color="secondary" shape="round" (click)="captureImage()" type="button">
-          <ion-icon slot="start" name="camera-outline"></ion-icon>
-          Ambil Foto dari Kamera
-        </ion-button>
-
-        <div *ngIf="cameraError" style="margin-top: 8px; padding: 8px 10px; background: rgba(211, 47, 47, 0.1); border-radius: 6px;">
-          <ion-note color="danger" style="font-size: 0.8rem;">{{ cameraError }}</ion-note>
-        </div>
-
-        <div *ngIf="base64Image" style="margin-top: 10px; text-align: center;">
-          <img [src]="base64Image" alt="Preview Kamera" style="max-height: 180px; border-radius: 10px; border: 1px solid #ddd;" />
-          <div>
-            <ion-button size="small" fill="clear" color="danger" type="button" (click)="clearCapturedImage()">
-              Hapus Foto Kamera
-            </ion-button>
-          </div>
         </div>
       </div>
 

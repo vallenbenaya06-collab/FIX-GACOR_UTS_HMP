@@ -1,6 +1,7 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import * as L from 'leaflet';
 import { Branch, BranchService } from '../../services/branch.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-peta-cabang',
@@ -15,16 +16,20 @@ export class PetaCabangPage implements OnInit, OnDestroy {
   fromCache: boolean = false;
   geoMessage: string = '';
 
-  private map: L.Map | null = null;
-  private markerList: { branchId: number; marker: L.Marker }[] = [];
-  private userMarker: L.Marker | null = null;
+  map: any;
+  markers: any[] = [];
+  userMarker: any;
 
-  constructor(private branchService: BranchService) {}
+  constructor(
+    private branchService: BranchService,
+    private dexieService: DexieService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit() {}
 
-  async ionViewDidEnter() {
-    await this.loadDataAndMap();
+  ionViewDidEnter() {
+    this.loadDataAndMap();
   }
 
   ionViewWillLeave() {
@@ -40,21 +45,48 @@ export class PetaCabangPage implements OnInit, OnDestroy {
       this.map.remove();
       this.map = null;
     }
-    this.markerList = [];
+    this.markers = [];
     this.userMarker = null;
   }
 
-  async loadDataAndMap() {
+  loadDataAndMap() {
     this.isLoading = true;
-    const res = await this.branchService.loadBranches();
-    this.branches = res.branches;
-    this.fromCache = res.fromCache;
-    this.errorMessage = res.errorMessage;
-    this.isLoading = false;
+    this.errorMessage = '';
+    this.fromCache = false;
 
-    setTimeout(() => {
-      this.initMap();
-    }, 150);
+    this.branchService.branchList().subscribe({
+      next: (data: Branch[]) => {
+        if (data && data.length > 0) {
+          this.branches = data;
+          this.dexieService.saveBranches(data);
+        } else {
+          this.branches = this.branchService.DEFAULT_BRANCHES;
+        }
+        this.isLoading = false;
+        this.cdr.markForCheck();
+        setTimeout(() => {
+          this.initMap();
+        }, 150);
+      },
+      error: () => {
+        this.dexieService.getAllBranches().then((cached: Branch[]) => {
+          if (cached && cached.length > 0) {
+            this.branches = cached;
+            this.fromCache = true;
+            this.errorMessage = 'Menampilkan lokasi cabang terakhir dari cache offline.';
+          } else {
+            this.branches = this.branchService.DEFAULT_BRANCHES;
+            this.fromCache = true;
+            this.errorMessage = 'Tidak terhubung ke server. Menampilkan data cabang bawaan.';
+          }
+          this.isLoading = false;
+          this.cdr.markForCheck();
+          setTimeout(() => {
+            this.initMap();
+          }, 150);
+        });
+      },
+    });
   }
 
   initMap() {
@@ -69,19 +101,17 @@ export class PetaCabangPage implements OnInit, OnDestroy {
 
     this.map = L.map('branchMap').setView([centerLat, centerLon], 12);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap',
-    }).addTo(this.map);
+    const googleStreets = L.tileLayer(
+      'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+      { maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'] }
+    );
+    googleStreets.addTo(this.map);
 
     const storeIcon = L.icon({
       iconUrl: 'icons/marker-toko.png',
       iconSize: [40, 40],
       iconAnchor: [20, 40],
-      popupAnchor: [0, -38],
     });
-
-    const bounds: L.LatLngTuple[] = [];
 
     for (let i = 0; i < this.branches.length; i++) {
       const b = this.branches[i];
@@ -97,12 +127,7 @@ export class PetaCabangPage implements OnInit, OnDestroy {
         .bindPopup(popupHtml)
         .addTo(this.map);
 
-      this.markerList.push({ branchId: b.id, marker: marker });
-      bounds.push([b.lat, b.lon]);
-    }
-
-    if (bounds.length > 1) {
-      this.map.fitBounds(bounds, { padding: [35, 35] });
+      this.markers.push({ branchId: b.id, marker: marker });
     }
 
     setTimeout(() => {
@@ -115,21 +140,17 @@ export class PetaCabangPage implements OnInit, OnDestroy {
   focusBranch(branch: Branch) {
     if (!this.map) return;
     this.map.flyTo([branch.lat, branch.lon], 15);
-    for (let i = 0; i < this.markerList.length; i++) {
-      if (this.markerList[i].branchId === branch.id) {
-        this.markerList[i].marker.openPopup();
+    for (let i = 0; i < this.markers.length; i++) {
+      if (this.markers[i].branchId === branch.id) {
+        this.markers[i].marker.openPopup();
         break;
       }
     }
   }
 
-  fitAllBranches() {
-    if (!this.map || this.branches.length === 0) return;
-    const bounds: L.LatLngTuple[] = [];
-    for (let i = 0; i < this.branches.length; i++) {
-      bounds.push([this.branches[i].lat, this.branches[i].lon]);
-    }
-    this.map.fitBounds(bounds, { padding: [35, 35] });
+  resetMapView() {
+    if (!this.map) return;
+    this.map.flyTo([-7.32059, 112.75], 12);
   }
 
   locateMe() {
@@ -148,7 +169,6 @@ export class PetaCabangPage implements OnInit, OnDestroy {
             iconUrl: 'icons/marker-user.png',
             iconSize: [40, 40],
             iconAnchor: [20, 40],
-            popupAnchor: [0, -38],
           });
           if (this.userMarker) {
             this.userMarker.setLatLng([uLat, uLon]);
@@ -160,9 +180,11 @@ export class PetaCabangPage implements OnInit, OnDestroy {
           this.map.flyTo([uLat, uLon], 14);
           this.userMarker.openPopup();
         }
+        this.cdr.markForCheck();
       },
       (err) => {
         this.geoMessage = 'Tidak dapat mengambil lokasi GPS (' + err.message + ').';
+        this.cdr.markForCheck();
       },
       { enableHighAccuracy: true, timeout: 6000 }
     );

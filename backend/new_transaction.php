@@ -85,17 +85,29 @@ $stmtItem = $conn->prepare(
     "INSERT INTO simobile_transaction_items (transaction_id, productId, nama, hargaBeli, hargaJual, kuantitas, subtotal)
      VALUES (?, ?, ?, ?, ?, ?, ?)"
 );
-$stmtStock = $conn->prepare("UPDATE simobile_products SET stok = GREATEST(0, stok - ?) WHERE id = ?");
+$stmtGetStock = $conn->prepare("SELECT stok FROM simobile_products WHERE id = ?");
+$stmtStock = $conn->prepare("UPDATE simobile_products SET stok = ? WHERE id = ?");
 
 foreach ($savedItems as $si) {
     $stmtItem->bind_param("sisiiii", $trxId, $si['productId'], $si['nama'], $si['hargaBeli'], $si['hargaJual'], $si['kuantitas'], $si['subtotal']);
     $stmtItem->execute();
 
-    $stmtStock->bind_param("ii", $si['kuantitas'], $si['productId']);
-    $stmtStock->execute();
+    $stmtGetStock->bind_param("i", $si['productId']);
+    $stmtGetStock->execute();
+    $resStock = $stmtGetStock->get_result();
+    if ($resStock && $resStock->num_rows > 0) {
+        $rowStock = $resStock->fetch_assoc();
+        $stokBaru = intval($rowStock['stok']) - $si['kuantitas'];
+        if ($stokBaru < 0) {
+            $stokBaru = 0;
+        }
+        $stmtStock->bind_param("ii", $stokBaru, $si['productId']);
+        $stmtStock->execute();
+    }
 }
 
 $stmtItem->close();
+$stmtGetStock->close();
 $stmtStock->close();
 
 // 5. Ambil Info Cabang untuk Nested Response

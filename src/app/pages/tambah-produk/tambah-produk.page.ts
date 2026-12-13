@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
@@ -41,7 +41,8 @@ export class TambahProdukPage implements OnInit {
   constructor(
     private fb: FormBuilder,
     private productService: ProductService,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
@@ -72,6 +73,7 @@ export class TambahProdukPage implements OnInit {
 
       if (image && image.base64String) {
         this.base64Image = 'data:image/png;base64,' + image.base64String;
+        this.cdr.markForCheck();
       }
     } catch (err: any) {
       const msg = (err && err.message) ? String(err.message) : '';
@@ -85,6 +87,7 @@ export class TambahProdukPage implements OnInit {
         this.cameraError =
           'Kamera tidak tersedia atau gagal diakses (' + (msg || 'perangkat tidak mendukung') + '). Gunakan pilihan URL Foto.';
       }
+      this.cdr.markForCheck();
     }
   }
 
@@ -152,6 +155,7 @@ export class TambahProdukPage implements OnInit {
           this.alertHeader = 'Gagal Upload Foto';
           this.alertMessage = 'Tidak dapat mengunggah foto ke server. Periksa koneksi internet atau gunakan URL Foto.';
           this.isAlertOpen = true;
+          this.cdr.markForCheck();
         },
       });
     } else {
@@ -172,10 +176,9 @@ export class TambahProdukPage implements OnInit {
         deskripsi: val.deskripsi ? val.deskripsi.trim() : '',
       })
       .subscribe({
-        next: async (res: any) => {
+        next: (res: any) => {
           this.isSubmitting = false;
           if (res && res.result === 'success') {
-            await this.productService.syncProductsFromServer();
             this.alertHeader = 'Berhasil';
             this.alertMessage = `Produk "${val.nama}" berhasil disimpan ke database server!`;
             this.isAlertOpen = true;
@@ -184,12 +187,14 @@ export class TambahProdukPage implements OnInit {
             this.alertMessage = (res && res.message) ? res.message : 'Gagal menyimpan produk ke server.';
             this.isAlertOpen = true;
           }
+          this.cdr.markForCheck();
         },
         error: () => {
           this.isSubmitting = false;
           this.alertHeader = 'Koneksi Gagal';
           this.alertMessage = 'Tidak dapat terhubung ke server API. Pastikan perangkat online saat menambah produk.';
           this.isAlertOpen = true;
+          this.cdr.markForCheck();
         },
       });
   }

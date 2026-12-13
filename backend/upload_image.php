@@ -24,7 +24,7 @@ if (!empty($base64Image)) {
     }
 
     $rawName = isset($_POST['name']) ? $_POST['name'] : 'produk';
-    $safeName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $rawName);
+    $safeName = str_replace(' ', '_', $rawName);
     if ($safeName === '' || $safeName === null) {
         $safeName = 'produk';
     }

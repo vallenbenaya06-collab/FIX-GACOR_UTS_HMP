@@ -1,9 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, firstValueFrom } from 'rxjs';
+import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { DexieService } from './dexie.service';
-import { NetworkService } from './network.service';
 
 export interface Product {
   id: number;
@@ -20,123 +18,17 @@ export interface Product {
   providedIn: 'root',
 })
 export class ProductService {
-  public readonly DEFAULT_IMAGE =
+  public DEFAULT_IMAGE =
     'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80';
 
-  public products: Product[] = [];
+  constructor(private http: HttpClient) {}
 
-  constructor(
-    private http: HttpClient,
-    private dexieService: DexieService,
-    private networkService: NetworkService
-  ) {}
-
-  getProducts(): Product[] {
-    return this.products;
+  productList(): Observable<any> {
+    return this.http.get(environment.apiBaseUrl + '/products.php');
   }
 
-  getProductsFromApi(): Observable<Product[]> {
-    return this.http.get<Product[]>(environment.apiBaseUrl + '/products.php');
-  }
-
-  async loadProducts(): Promise<{
-    products: Product[];
-    fromCache: boolean;
-    errorMessage: string;
-    lastSync: string | null;
-  }> {
-    if (this.networkService.getIsOnline()) {
-      try {
-        const res = await firstValueFrom(this.getProductsFromApi());
-        if (Array.isArray(res)) {
-          this.products = res;
-          await this.dexieService.saveProducts(res);
-          const lastSync = await this.dexieService.getLastSync('products');
-          return {
-            products: res,
-            fromCache: false,
-            errorMessage: '',
-            lastSync: lastSync,
-          };
-        }
-      } catch (err) {
-        console.warn('Gagal mengambil data produk dari API:', err);
-      }
-    }
-
-    const cached = await this.dexieService.getAllProducts();
-    const lastSync = await this.dexieService.getLastSync('products');
-    if (cached && cached.length > 0) {
-      this.products = cached;
-      return {
-        products: cached,
-        fromCache: true,
-        errorMessage: 'Koneksi terputus / server tidak terjangkau. Menampilkan cache offline terakhir.',
-        lastSync: lastSync,
-      };
-    }
-
-    this.products = [];
-    return {
-      products: [],
-      fromCache: false,
-      errorMessage: 'Gagal memuat data produk dari server dan belum ada data tersimpan di IndexedDB.',
-      lastSync: lastSync,
-    };
-  }
-
-  async syncProductsFromServer(): Promise<boolean> {
-    if (!this.networkService.getIsOnline()) {
-      return false;
-    }
-    try {
-      const res = await firstValueFrom(this.getProductsFromApi());
-      if (Array.isArray(res)) {
-        this.products = res;
-        await this.dexieService.saveProducts(res);
-        return true;
-      }
-    } catch (err) {
-      console.warn('Auto-sync produk gagal:', err);
-    }
-    return false;
-  }
-
-  async loadProductById(id: number): Promise<{
-    product?: Product;
-    fromCache: boolean;
-    errorMessage: string;
-  }> {
-    if (this.networkService.getIsOnline()) {
-      try {
-        const res: any = await firstValueFrom(
-          this.http.get(environment.apiBaseUrl + '/product_detail.php?id=' + id)
-        );
-        if (res && res.id) {
-          return { product: res as Product, fromCache: false, errorMessage: '' };
-        }
-        if (res && res.result === 'error') {
-          return { product: undefined, fromCache: false, errorMessage: res.message };
-        }
-      } catch (err) {
-        console.warn('Gagal memuat detail produk dari API:', err);
-      }
-    }
-
-    const cached = await this.dexieService.getProductById(id);
-    if (cached) {
-      return {
-        product: cached,
-        fromCache: true,
-        errorMessage: 'Menampilkan detail produk dari cache offline IndexedDB.',
-      };
-    }
-
-    return {
-      product: undefined,
-      fromCache: false,
-      errorMessage: 'Produk tidak ditemukan atau perangkat sedang offline.',
-    };
+  productDetail(id: number): Observable<any> {
+    return this.http.get(environment.apiBaseUrl + '/product_detail.php?id=' + id);
   }
 
   addProduct(newProduct: any): Observable<any> {
@@ -181,15 +73,10 @@ export class ProductService {
     return this.http.post(environment.apiBaseUrl + '/upload_image.php', body.toString(), { headers });
   }
 
-  getTotalProductCount(): number {
-    return this.products.length;
-  }
-
-  getCategories(list?: Product[]): string[] {
-    const source = list || this.products;
+  getCategories(list: Product[]): string[] {
     const categories: string[] = ['Semua'];
-    for (let i = 0; i < source.length; i++) {
-      const kat = source[i].kategori;
+    for (let i = 0; i < list.length; i++) {
+      const kat = list[i].kategori;
       if (!categories.includes(kat)) {
         categories.push(kat);
       }

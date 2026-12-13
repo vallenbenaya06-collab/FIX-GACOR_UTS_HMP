@@ -27,19 +27,5 @@
         ]
       }
     }
-  ],
-  "dataGroups": [
-    {
-      "name": "simobile-api",
-      "urls": [
-        "https://ubaya.fun/hybrid/160424168/simobile/**"
-      ],
-      "cacheConfig": {
-        "strategy": "freshness",
-        "maxSize": 50,
-        "maxAge": "1d",
-        "timeout": "5s"
-      }
-    }
   ]
 }

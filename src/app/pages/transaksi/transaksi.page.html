@@ -5,6 +5,9 @@
     </ion-buttons>
     <ion-title>Riwayat Transaksi</ion-title>
     <ion-buttons slot="end">
+      <ion-button (click)="refreshTransactions()" title="Muat Ulang">
+        <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
+      </ion-button>
       <ion-button routerLink="/keranjang">
         <ion-icon slot="icon-only" name="cart-outline"></ion-icon>
       </ion-button>
@@ -13,10 +16,6 @@
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  <ion-refresher slot="fixed" (ionRefresh)="handleRefresh($event)">
-    <ion-refresher-content pullingText="Tarik untuk muat ulang riwayat..."></ion-refresher-content>
-  </ion-refresher>
-
   <!-- Loading Indicator -->
   <div *ngIf="isLoading" style="text-align: center; padding: 16px 0;">
     <ion-spinner name="crescent" color="primary"></ion-spinner>

@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { AnimationController } from '@ionic/angular';
 import { Product, ProductService } from '../../services/product.service';
-import { TransactionService } from '../../services/transaction.service';
+import { Transaction, TransactionService } from '../../services/transaction.service';
 import { CartService } from '../../services/cart.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -27,40 +28,69 @@ export class DashboardPage implements OnInit {
     public productService: ProductService,
     private transactionService: TransactionService,
     private cartService: CartService,
-    private animationCtrl: AnimationController
+    private dexieService: DexieService,
+    private animationCtrl: AnimationController,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {}
 
-  async ionViewWillEnter() {
+  ionViewWillEnter() {
     this.totalCartItems = this.cartService.getTotalItemCount();
-    await this.refreshDashboardData();
+    this.refreshDashboardData();
   }
 
   ionViewDidEnter() {
     this.playDashboardAnimation();
   }
 
-  async handleRefresh(event: any) {
-    await this.refreshDashboardData();
-    event.target.complete();
-  }
-
-  async refreshDashboardData() {
+  refreshDashboardData() {
     this.isLoading = true;
     this.errorMessage = '';
-
-    const prodRes = await this.productService.loadProducts();
-    const trxRes = await this.transactionService.loadTransactions();
-
-    const prods = prodRes.products;
-    const trxs = trxRes.transactions;
-
-    this.totalProduk = prods.length;
-    this.totalTransaksiHariIni = this.transactionService.getTotalTransaksiHariIni(trxs);
-    this.produkTerlaris = this.transactionService.getProdukTerlaris(trxs);
+    this.fromCache = false;
     this.totalCartItems = this.cartService.getTotalItemCount();
 
+    this.productService.productList().subscribe({
+      next: (prods: Product[]) => {
+        this.dexieService.saveProducts(prods);
+        this.applyProducts(prods);
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getAllProducts().then((cachedProds: Product[]) => {
+          if (cachedProds && cachedProds.length > 0) {
+            this.fromCache = true;
+            this.errorMessage = 'Mode offline: menampilkan data terakhir dari IndexedDB.';
+            this.applyProducts(cachedProds);
+          } else {
+            this.errorMessage = 'Gagal memuat data toko dari server.';
+          }
+          this.isLoading = false;
+          this.cdr.markForCheck();
+        });
+      },
+    });
+
+    this.transactionService.transactionList().subscribe({
+      next: (trxs: Transaction[]) => {
+        this.dexieService.saveTransactions(trxs);
+        this.applyTransactions(trxs);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getAllTransactions().then((cachedTrxs: Transaction[]) => {
+          if (cachedTrxs && cachedTrxs.length > 0) {
+            this.applyTransactions(cachedTrxs);
+            this.cdr.markForCheck();
+          }
+        });
+      },
+    });
+  }
+
+  applyProducts(prods: Product[]) {
+    this.totalProduk = prods.length;
     const critical: Product[] = [];
     for (let i = 0; i < prods.length; i++) {
       if (prods[i].stok <= 5) {
@@ -68,10 +98,11 @@ export class DashboardPage implements OnInit {
       }
     }
     this.criticalStockProducts = critical;
+  }
 
-    this.fromCache = prodRes.fromCache || trxRes.fromCache;
-    this.errorMessage = prodRes.errorMessage || trxRes.errorMessage;
-    this.isLoading = false;
+  applyTransactions(trxs: Transaction[]) {
+    this.totalTransaksiHariIni = this.transactionService.getTotalTransaksiHariIni(trxs);
+    this.produkTerlaris = this.transactionService.getProdukTerlaris(trxs);
   }
 
   today_ind(): string {

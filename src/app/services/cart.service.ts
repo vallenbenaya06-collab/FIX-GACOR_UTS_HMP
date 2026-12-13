@@ -15,8 +15,8 @@ export interface CheckoutPreferences {
   providedIn: 'root',
 })
 export class CartService {
-  private readonly CART_STORAGE_KEY = 'simobile_cart';
-  private readonly PREF_STORAGE_KEY = 'simobile_checkout_prefs';
+  private CART_STORAGE_KEY = 'simobile_cart';
+  private PREF_STORAGE_KEY = 'simobile_checkout_prefs';
 
   public items: CartItem[] = [];
 
@@ -25,50 +25,34 @@ export class CartService {
   }
 
   private loadCartFromStorage(): void {
-    try {
-      const raw = localStorage.getItem(this.CART_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          this.items = parsed;
-        }
+    const raw = localStorage.getItem(this.CART_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.length >= 0) {
+        this.items = parsed;
       }
-    } catch (e) {
-      this.items = [];
     }
   }
 
   private saveCartToStorage(): void {
-    try {
-      localStorage.setItem(this.CART_STORAGE_KEY, JSON.stringify(this.items));
-    } catch (e) {
-      console.warn('Gagal menyimpan keranjang ke localStorage:', e);
-    }
+    localStorage.setItem(this.CART_STORAGE_KEY, JSON.stringify(this.items));
   }
 
   saveCheckoutPrefs(metodePembayaran: string, branchId: number): void {
-    try {
-      localStorage.setItem(
-        this.PREF_STORAGE_KEY,
-        JSON.stringify({ metodePembayaran, branchId })
-      );
-    } catch (e) {
-      console.warn('Gagal menyimpan preferensi checkout:', e);
-    }
+    localStorage.setItem(
+      this.PREF_STORAGE_KEY,
+      JSON.stringify({ metodePembayaran: metodePembayaran, branchId: branchId })
+    );
   }
 
   getCheckoutPrefs(): CheckoutPreferences {
-    try {
-      const raw = localStorage.getItem(this.PREF_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          metodePembayaran: parsed.metodePembayaran || 'Tunai',
-          branchId: Number(parsed.branchId) || 1,
-        };
-      }
-    } catch (e) {
-      // Abaikan jika JSON rusak
+    const raw = localStorage.getItem(this.PREF_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        metodePembayaran: parsed.metodePembayaran || 'Tunai',
+        branchId: Number(parsed.branchId) || 1,
+      };
     }
     return { metodePembayaran: 'Tunai', branchId: 1 };
   }

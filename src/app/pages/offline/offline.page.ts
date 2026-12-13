@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { DexieService } from '../../services/dexie.service';
 import { NetworkService } from '../../services/network.service';
@@ -13,7 +13,7 @@ import { ProductService } from '../../services/product.service';
 export class OfflinePage implements OnInit {
   isOnline: boolean = false;
   cachedProductCount: number = 0;
-  lastSync: string | null = null;
+  lastSync: string = '';
   statusMessage: string = '';
   isChecking: boolean = false;
 
@@ -21,39 +21,48 @@ export class OfflinePage implements OnInit {
     private dexieService: DexieService,
     private networkService: NetworkService,
     private productService: ProductService,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {}
 
-  async ionViewWillEnter() {
-    await this.checkStatus();
+  ionViewWillEnter() {
+    this.checkStatus();
   }
 
-  async checkStatus() {
+  checkStatus() {
     this.isOnline = this.networkService.getIsOnline();
-    const cached = await this.dexieService.getAllProducts();
-    this.cachedProductCount = cached ? cached.length : 0;
-    this.lastSync = await this.dexieService.getLastSync('products');
+    this.lastSync = this.dexieService.getLastSync();
+    this.dexieService.getAllProducts().then((cached) => {
+      this.cachedProductCount = cached ? cached.length : 0;
+      this.cdr.markForCheck();
+    });
   }
 
-  async tryReconnect() {
+  tryReconnect() {
     this.isChecking = true;
     this.statusMessage = '';
-    await this.checkStatus();
+    this.checkStatus();
 
     if (this.isOnline) {
-      const ok = await this.productService.syncProductsFromServer();
-      this.isChecking = false;
-      if (ok) {
-        this.router.navigate(['/tabs/dashboard']);
-        return;
-      } else {
-        this.statusMessage = 'Perangkat terhubung ke jaringan, namun server API belum merespons.';
-      }
+      this.productService.productList().subscribe({
+        next: (prods: any) => {
+          this.dexieService.saveProducts(prods);
+          this.isChecking = false;
+          this.router.navigate(['/tabs/dashboard']);
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.isChecking = false;
+          this.statusMessage = 'Perangkat terhubung ke jaringan, namun server API belum merespons.';
+          this.cdr.markForCheck();
+        },
+      });
     } else {
       this.isChecking = false;
       this.statusMessage = 'Perangkat masih offline. Periksa koneksi WiFi atau data seluler Anda.';
+      this.cdr.markForCheck();
     }
   }
 }

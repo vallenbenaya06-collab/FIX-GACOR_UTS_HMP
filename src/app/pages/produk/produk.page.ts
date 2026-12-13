@@ -1,9 +1,9 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { Subscription } from 'rxjs';
 import { Product, ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
 import { NetworkService } from '../../services/network.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-produk',
@@ -11,7 +11,7 @@ import { NetworkService } from '../../services/network.service';
   styleUrls: ['./produk.page.scss'],
   standalone: false,
 })
-export class ProdukPage implements OnInit, OnDestroy {
+export class ProdukPage implements OnInit {
   searchQuery: string = '';
   selectedCategory: string = 'Semua';
   categories: string[] = [];
@@ -23,57 +23,71 @@ export class ProdukPage implements OnInit, OnDestroy {
   isLoading: boolean = false;
   fromCache: boolean = false;
   errorMessage: string = '';
-  lastSync: string | null = null;
+  lastSync: string = '';
 
   isAlertOpen: boolean = false;
   alertMessage: string = '';
   public alertButtons: string[] = ['OK'];
 
-  private reconnectSub?: Subscription;
-
   constructor(
     public productService: ProductService,
     private cartService: CartService,
     private networkService: NetworkService,
-    private router: Router
+    private dexieService: DexieService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
     this.defaultImage = this.productService.DEFAULT_IMAGE;
-    this.reconnectSub = this.networkService.reconnected$.subscribe(() => {
+    this.networkService.onReconnect(() => {
       this.loadProductsFromService();
     });
   }
 
-  async ionViewWillEnter() {
+  ionViewWillEnter() {
     this.totalCartItems = this.cartService.getTotalItemCount();
-    await this.loadProductsFromService();
+    this.loadProductsFromService();
   }
 
-  ngOnDestroy() {
-    if (this.reconnectSub) {
-      this.reconnectSub.unsubscribe();
-    }
-  }
-
-  async handleRefresh(event: any) {
-    await this.loadProductsFromService();
-    event.target.complete();
-  }
-
-  async loadProductsFromService() {
+  loadProductsFromService() {
     this.isLoading = true;
     this.errorMessage = '';
+    this.fromCache = false;
 
-    const res = await this.productService.loadProducts();
-    this.allProducts = res.products;
-    this.fromCache = res.fromCache;
-    this.errorMessage = res.errorMessage;
-    this.lastSync = res.lastSync;
+    this.productService.productList().subscribe({
+      next: (data: Product[]) => {
+        this.allProducts = data;
+        this.dexieService.saveProducts(data);
+        this.lastSync = this.dexieService.getLastSync();
+        this.refreshCategories();
+        this.filterProduk();
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadFromOfflineCache();
+      },
+    });
+  }
 
-    this.refreshCategories();
-    this.filterProduk();
-    this.isLoading = false;
+  loadFromOfflineCache() {
+    this.dexieService.getAllProducts().then((cached: Product[]) => {
+      this.lastSync = this.dexieService.getLastSync();
+      if (cached && cached.length > 0) {
+        this.allProducts = cached;
+        this.fromCache = true;
+        this.errorMessage = 'Koneksi terputus / server tidak terjangkau. Menampilkan cache offline terakhir.';
+      } else {
+        this.allProducts = [];
+        this.fromCache = false;
+        this.errorMessage = 'Gagal memuat data produk dari server dan belum ada data tersimpan di IndexedDB.';
+      }
+      this.refreshCategories();
+      this.filterProduk();
+      this.isLoading = false;
+      this.cdr.markForCheck();
+    });
   }
 
   refreshCategories() {

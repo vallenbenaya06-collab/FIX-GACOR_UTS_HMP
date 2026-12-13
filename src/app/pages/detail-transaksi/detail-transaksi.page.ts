@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Transaction, TransactionService } from '../../services/transaction.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-detail-transaksi',
@@ -16,23 +17,47 @@ export class DetailTransaksiPage implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
-    private transactionService: TransactionService
+    private transactionService: TransactionService,
+    private dexieService: DexieService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
-    this.route.params.subscribe(async (params) => {
+    this.route.params.subscribe((params) => {
       this.trxId = params['id'];
-      await this.loadDetail();
+      this.loadDetail();
     });
   }
 
-  async loadDetail() {
+  loadDetail() {
     this.isLoading = true;
     this.errorMessage = '';
-    const res = await this.transactionService.loadTransactionById(this.trxId);
-    this.transaction = res.transaction;
-    this.errorMessage = res.errorMessage;
-    this.isLoading = false;
+
+    this.transactionService.transactionDetail(this.trxId).subscribe({
+      next: (res: any) => {
+        if (res && res.id) {
+          this.transaction = res;
+        } else {
+          this.transaction = undefined;
+          this.errorMessage = (res && res.message) ? res.message : 'Transaksi tidak ditemukan.';
+        }
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getTransactionById(this.trxId).then((cached) => {
+          if (cached) {
+            this.transaction = cached;
+            this.errorMessage = 'Menampilkan nota dari cache offline IndexedDB.';
+          } else {
+            this.transaction = undefined;
+            this.errorMessage = 'Nota tidak ditemukan atau perangkat sedang offline.';
+          }
+          this.isLoading = false;
+          this.cdr.markForCheck();
+        });
+      },
+    });
   }
 
   formatDate(date: any): string {

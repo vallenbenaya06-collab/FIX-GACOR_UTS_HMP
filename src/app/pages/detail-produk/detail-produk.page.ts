@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AnimationController } from '@ionic/angular';
 import { Product, ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-detail-produk',
@@ -34,21 +35,23 @@ export class DetailProdukPage implements OnInit {
     private router: Router,
     public productService: ProductService,
     private cartService: CartService,
-    private animationCtrl: AnimationController
+    private dexieService: DexieService,
+    private animationCtrl: AnimationController,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
     this.defaultImage = this.productService.DEFAULT_IMAGE;
-    this.route.params.subscribe(async (params) => {
+    this.route.params.subscribe((params) => {
       this.productId = Number(params['id']);
-      await this.loadProduct();
+      this.loadProduct();
     });
   }
 
-  async ionViewWillEnter() {
+  ionViewWillEnter() {
     this.totalCartItems = this.cartService.getTotalItemCount();
     if (this.productId > 0) {
-      await this.loadProduct();
+      this.loadProduct();
     }
   }
 
@@ -56,14 +59,40 @@ export class DetailProdukPage implements OnInit {
     this.playImageAnimation();
   }
 
-  async loadProduct() {
+  loadProduct() {
     this.isLoading = true;
     this.errorMessage = '';
 
-    const res = await this.productService.loadProductById(this.productId);
-    this.product = res.product;
-    this.errorMessage = res.errorMessage;
+    this.productService.productDetail(this.productId).subscribe({
+      next: (res: any) => {
+        if (res && res.id) {
+          this.product = res;
+          this.calculateProfit();
+        } else {
+          this.product = undefined;
+          this.errorMessage = (res && res.message) ? res.message : 'Produk tidak ditemukan.';
+        }
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getProductById(this.productId).then((cached) => {
+          if (cached) {
+            this.product = cached;
+            this.errorMessage = 'Menampilkan detail produk dari cache offline IndexedDB.';
+            this.calculateProfit();
+          } else {
+            this.product = undefined;
+            this.errorMessage = 'Produk tidak ditemukan atau perangkat sedang offline.';
+          }
+          this.isLoading = false;
+          this.cdr.markForCheck();
+        });
+      },
+    });
+  }
 
+  calculateProfit() {
     if (this.product) {
       this.profitPerUnit = this.product.hargaJual - this.product.hargaBeli;
       if (this.product.hargaBeli > 0) {
@@ -74,8 +103,6 @@ export class DetailProdukPage implements OnInit {
       }
       this.totalPotentialProfit = this.profitPerUnit * this.product.stok;
     }
-
-    this.isLoading = false;
   }
 
   playImageAnimation() {
@@ -137,10 +164,9 @@ export class DetailProdukPage implements OnInit {
   executeDelete() {
     this.isDeleting = true;
     this.productService.deleteProduct(this.productId).subscribe({
-      next: async (res: any) => {
+      next: (res: any) => {
         this.isDeleting = false;
         if (res && res.result === 'success') {
-          await this.productService.syncProductsFromServer();
           this.router.navigate(['/tabs/produk']);
         } else {
           this.alertHeader = 'Gagal Menghapus';
@@ -148,6 +174,7 @@ export class DetailProdukPage implements OnInit {
           this.alertButtons = ['OK'];
           this.isAlertOpen = true;
         }
+        this.cdr.markForCheck();
       },
       error: () => {
         this.isDeleting = false;
@@ -155,6 +182,7 @@ export class DetailProdukPage implements OnInit {
         this.alertMessage = 'Tidak dapat terhubung ke server untuk menghapus produk. Pastikan perangkat online.';
         this.alertButtons = ['OK'];
         this.isAlertOpen = true;
+        this.cdr.markForCheck();
       },
     });
   }

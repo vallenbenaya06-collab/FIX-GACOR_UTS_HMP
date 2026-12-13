@@ -1,9 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { CartItem, CartService } from '../../services/cart.service';
 import { TransactionService } from '../../services/transaction.service';
-import { ProductService } from '../../services/product.service';
 import { Branch, BranchService } from '../../services/branch.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-keranjang',
@@ -34,9 +34,10 @@ export class KeranjangPage implements OnInit {
   constructor(
     public cartService: CartService,
     private transactionService: TransactionService,
-    private productService: ProductService,
     private branchService: BranchService,
-    private router: Router
+    private dexieService: DexieService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
@@ -46,10 +47,33 @@ export class KeranjangPage implements OnInit {
     this.refreshCart();
   }
 
-  async ionViewWillEnter() {
+  ionViewWillEnter() {
     this.refreshCart();
-    const res = await this.branchService.loadBranches();
-    this.branches = res.branches;
+    this.loadBranches();
+  }
+
+  loadBranches() {
+    this.branchService.branchList().subscribe({
+      next: (data: Branch[]) => {
+        if (data && data.length > 0) {
+          this.branches = data;
+          this.dexieService.saveBranches(data);
+        } else {
+          this.branches = this.branchService.DEFAULT_BRANCHES;
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getAllBranches().then((cached: Branch[]) => {
+          if (cached && cached.length > 0) {
+            this.branches = cached;
+          } else {
+            this.branches = this.branchService.DEFAULT_BRANCHES;
+          }
+          this.cdr.markForCheck();
+        });
+      },
+    });
   }
 
   refreshCart() {
@@ -121,7 +145,7 @@ export class KeranjangPage implements OnInit {
         this.selectedBranchId
       )
       .subscribe({
-        next: async (res: any) => {
+        next: (res: any) => {
           this.isSubmitting = false;
           if (res && res.result === 'success' && res.transaction) {
             this.cartService.clearCart();
@@ -131,9 +155,6 @@ export class KeranjangPage implements OnInit {
             this.pelangganAlamat = '';
             this.catatanTransaksi = '';
 
-            await this.productService.syncProductsFromServer();
-            await this.transactionService.loadTransactions();
-
             this.alertHeader = 'Transaksi Berhasil';
             this.alertMessage = 'Transaksi tersimpan ke server dengan No. Nota: ' + res.transaction.id;
             this.isAlertOpen = true;
@@ -142,6 +163,7 @@ export class KeranjangPage implements OnInit {
             this.alertMessage = (res && res.message) ? res.message : 'Gagal memproses transaksi di server.';
             this.isAlertOpen = true;
           }
+          this.cdr.markForCheck();
         },
         error: () => {
           this.isSubmitting = false;
@@ -149,6 +171,7 @@ export class KeranjangPage implements OnInit {
           this.alertMessage =
             'Tidak dapat mengirim transaksi ke server. Data keranjang tetap aman tersimpan di Local Storage.';
           this.isAlertOpen = true;
+          this.cdr.markForCheck();
         },
       });
   }

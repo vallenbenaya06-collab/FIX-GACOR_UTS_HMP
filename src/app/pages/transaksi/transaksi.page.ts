@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { Transaction, TransactionService } from '../../services/transaction.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-transaksi',
@@ -19,31 +20,47 @@ export class TransaksiPage implements OnInit {
 
   constructor(
     private transactionService: TransactionService,
-    private router: Router
+    private dexieService: DexieService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {}
 
-  async ionViewWillEnter() {
-    await this.refreshTransactions();
+  ionViewWillEnter() {
+    this.refreshTransactions();
   }
 
-  async handleRefresh(event: any) {
-    await this.refreshTransactions();
-    event.target.complete();
-  }
-
-  async refreshTransactions() {
+  refreshTransactions() {
     this.isLoading = true;
     this.errorMessage = '';
+    this.fromCache = false;
 
-    const res = await this.transactionService.loadTransactions();
-    this.transactions = res.transactions;
-    this.fromCache = res.fromCache;
-    this.errorMessage = res.errorMessage;
-    this.calculateTotals();
-
-    this.isLoading = false;
+    this.transactionService.transactionList().subscribe({
+      next: (data: Transaction[]) => {
+        this.transactions = data;
+        this.dexieService.saveTransactions(data);
+        this.calculateTotals();
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getAllTransactions().then((cached: Transaction[]) => {
+          if (cached && cached.length > 0) {
+            this.transactions = cached;
+            this.fromCache = true;
+            this.errorMessage = 'Offline: menampilkan riwayat transaksi terakhir dari cache.';
+          } else {
+            this.transactions = [];
+            this.fromCache = false;
+            this.errorMessage = 'Gagal memuat data transaksi dari server dan cache offline masih kosong.';
+          }
+          this.calculateTotals();
+          this.isLoading = false;
+          this.cdr.markForCheck();
+        });
+      },
+    });
   }
 
   calculateTotals() {

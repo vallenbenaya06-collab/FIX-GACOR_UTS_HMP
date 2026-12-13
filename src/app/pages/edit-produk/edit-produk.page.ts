@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Product, ProductService } from '../../services/product.service';
+import { DexieService } from '../../services/dexie.service';
 
 @Component({
   selector: 'app-edit-produk',
@@ -47,14 +48,16 @@ export class EditProdukPage implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private fb: FormBuilder,
-    private productService: ProductService
+    private productService: ProductService,
+    private dexieService: DexieService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
     this.initForm();
-    this.route.params.subscribe(async (params) => {
+    this.route.params.subscribe((params) => {
       this.productId = Number(params['id']);
-      await this.loadProductData();
+      this.loadProductData();
     });
   }
 
@@ -70,28 +73,47 @@ export class EditProdukPage implements OnInit {
     });
   }
 
-  private async loadProductData() {
+  private loadProductData() {
     this.isLoading = true;
     this.loadError = '';
 
-    const res = await this.productService.loadProductById(this.productId);
-    this.product = res.product;
-    this.loadError = res.errorMessage;
+    this.productService.productDetail(this.productId).subscribe({
+      next: (res: any) => {
+        if (res && res.id) {
+          this.applyProductForm(res);
+        } else {
+          this.loadError = (res && res.message) ? res.message : 'Produk tidak ditemukan.';
+        }
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.dexieService.getProductById(this.productId).then((cached) => {
+          if (cached) {
+            this.applyProductForm(cached);
+            this.loadError = 'Menampilkan data dari cache offline IndexedDB.';
+          } else {
+            this.loadError = 'Produk tidak ditemukan atau perangkat sedang offline.';
+          }
+          this.isLoading = false;
+          this.cdr.markForCheck();
+        });
+      },
+    });
+  }
 
-    if (this.product) {
-      this.productForm = this.fb.group({
-        nama: [this.product.nama],
-        kategori: [this.product.kategori],
-        hargaBeli: [this.product.hargaBeli],
-        hargaJual: [this.product.hargaJual],
-        stok: [this.product.stok],
-        foto: [this.product.foto],
-        deskripsi: [this.product.deskripsi],
-      });
-      this.checkPriceLoss();
-    }
-
-    this.isLoading = false;
+  private applyProductForm(prod: Product) {
+    this.product = prod;
+    this.productForm = this.fb.group({
+      nama: [prod.nama],
+      kategori: [prod.kategori],
+      hargaBeli: [prod.hargaBeli],
+      hargaJual: [prod.hargaJual],
+      stok: [prod.stok],
+      foto: [prod.foto],
+      deskripsi: [prod.deskripsi],
+    });
+    this.checkPriceLoss();
   }
 
   async captureImage() {
@@ -106,6 +128,7 @@ export class EditProdukPage implements OnInit {
 
       if (image && image.base64String) {
         this.base64Image = 'data:image/png;base64,' + image.base64String;
+        this.cdr.markForCheck();
       }
     } catch (err: any) {
       const msg = (err && err.message) ? String(err.message) : '';
@@ -119,6 +142,7 @@ export class EditProdukPage implements OnInit {
         this.cameraError =
           'Kamera tidak tersedia atau gagal diakses (' + (msg || 'perangkat tidak mendukung') + '). Gunakan pilihan URL Foto.';
       }
+      this.cdr.markForCheck();
     }
   }
 
@@ -186,6 +210,7 @@ export class EditProdukPage implements OnInit {
           this.alertHeader = 'Gagal Upload Foto';
           this.alertMessage = 'Tidak dapat mengunggah foto ke server. Periksa koneksi internet.';
           this.isAlertOpen = true;
+          this.cdr.markForCheck();
         },
       });
     } else {
@@ -206,10 +231,9 @@ export class EditProdukPage implements OnInit {
         deskripsi: val.deskripsi ? val.deskripsi.trim() : '',
       })
       .subscribe({
-        next: async (res: any) => {
+        next: (res: any) => {
           this.isSubmitting = false;
           if (res && res.result === 'success') {
-            await this.productService.syncProductsFromServer();
             this.alertHeader = 'Berhasil';
             this.alertMessage = `Data "${val.nama}" berhasil diperbarui di server!`;
             this.isAlertOpen = true;
@@ -218,12 +242,14 @@ export class EditProdukPage implements OnInit {
             this.alertMessage = (res && res.message) ? res.message : 'Gagal memperbarui data produk.';
             this.isAlertOpen = true;
           }
+          this.cdr.markForCheck();
         },
         error: () => {
           this.isSubmitting = false;
           this.alertHeader = 'Koneksi Gagal';
           this.alertMessage = 'Tidak dapat terhubung ke server untuk menyimpan perubahan.';
           this.isAlertOpen = true;
+          this.cdr.markForCheck();
         },
       });
   }
