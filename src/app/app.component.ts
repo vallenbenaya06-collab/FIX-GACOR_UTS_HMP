@@ -53,18 +53,42 @@ export class AppComponent implements OnInit {
 
       this.productService.productList().subscribe({
         next: (prods: any) => {
-          this.dexieService.saveProducts(prods);
-          this.transactionService.transactionList().subscribe({
-            next: (trxs: any) => {
-              this.dexieService.saveTransactions(trxs);
-            },
-          });
-          this.syncMessage = 'Sinkronisasi otomatis berhasil! Data produk dan transaksi telah diperbarui.';
-          this.cdr.markForCheck();
-          setTimeout(() => {
-            this.syncMessage = '';
+          if (!prods || prods.result === 'error' || prods.length === undefined) {
+            this.syncMessage = 'Koneksi tersedia, namun server belum merespons. Menggunakan cache lokal.';
             this.cdr.markForCheck();
-          }, 4000);
+            setTimeout(() => {
+              this.syncMessage = '';
+              this.cdr.markForCheck();
+            }, 4000);
+            return;
+          }
+          this.dexieService.saveProducts(prods).then(() => {
+            this.transactionService.transactionList().subscribe({
+              next: (trxs: any) => {
+                if (trxs && trxs.result !== 'error' && trxs.length !== undefined) {
+                  this.dexieService.saveTransactions(trxs).then(() => {
+                    this.syncMessage = 'Sinkronisasi otomatis berhasil! Data produk dan transaksi telah diperbarui.';
+                    this.cdr.markForCheck();
+                  });
+                } else {
+                  this.syncMessage = 'Sinkronisasi produk berhasil.';
+                  this.cdr.markForCheck();
+                }
+                setTimeout(() => {
+                  this.syncMessage = '';
+                  this.cdr.markForCheck();
+                }, 4000);
+              },
+              error: () => {
+                this.syncMessage = 'Sinkronisasi produk berhasil, transaksi menunggu koneksi.';
+                this.cdr.markForCheck();
+                setTimeout(() => {
+                  this.syncMessage = '';
+                  this.cdr.markForCheck();
+                }, 4000);
+              },
+            });
+          });
         },
         error: () => {
           this.syncMessage = 'Koneksi tersedia, namun server belum merespons. Menggunakan cache lokal.';

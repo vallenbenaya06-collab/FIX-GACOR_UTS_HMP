@@ -44,7 +44,6 @@ export class DetailProdukPage implements OnInit {
     this.defaultImage = this.productService.DEFAULT_IMAGE;
     this.route.params.subscribe((params) => {
       this.productId = Number(params['id']);
-      this.loadProduct();
     });
   }
 

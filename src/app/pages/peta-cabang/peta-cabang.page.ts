@@ -55,12 +55,13 @@ export class PetaCabangPage implements OnInit, OnDestroy {
     this.fromCache = false;
 
     this.branchService.branchList().subscribe({
-      next: (data: Branch[]) => {
-        if (data && data.length > 0) {
+      next: (data: any) => {
+        if (data && data.result !== 'error' && data.length > 0) {
           this.branches = data;
           this.dexieService.saveBranches(data);
         } else {
           this.branches = this.branchService.DEFAULT_BRANCHES;
+          this.errorMessage = 'Server cabang bermasalah. Menampilkan data cabang bawaan.';
         }
         this.isLoading = false;
         this.cdr.markForCheck();

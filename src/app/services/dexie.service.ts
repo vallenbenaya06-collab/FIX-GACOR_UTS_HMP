@@ -10,6 +10,10 @@ export class DexieService extends Dexie {
   transactions: Dexie.Table<any, string>;
   branches: Dexie.Table<any, number>;
 
+  private isSavingProducts: boolean = false;
+  private isSavingTransactions: boolean = false;
+  private isSavingBranches: boolean = false;
+
   constructor() {
     super('SimobileOfflineDB');
     this.version(1).stores({
@@ -24,13 +28,34 @@ export class DexieService extends Dexie {
   }
 
   async saveProducts(list: Product[]): Promise<void> {
-    await this.products.clear();
-    if (list && list.length > 0) {
-      for (let i = 0; i < list.length; i++) {
-        await this.products.add(list[i]);
-      }
+    if (this.isSavingProducts || !list) {
+      return;
     }
-    this.setLastSync();
+    this.isSavingProducts = true;
+    try {
+      const existing = await this.products.toArray();
+      const incomingIds: number[] = [];
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        const numId = Number(item.id);
+        incomingIds.push(numId);
+        const found = await this.products.where('id').equals(numId).first();
+        if (found) {
+          await this.products.update(numId, item);
+        } else {
+          await this.products.add(item);
+        }
+      }
+      for (let i = 0; i < existing.length; i++) {
+        const oldId = Number(existing[i].id);
+        if (!incomingIds.includes(oldId)) {
+          await this.products.delete(oldId);
+        }
+      }
+      this.setLastSync();
+    } finally {
+      this.isSavingProducts = false;
+    }
   }
 
   async getAllProducts(): Promise<Product[]> {
@@ -42,11 +67,30 @@ export class DexieService extends Dexie {
   }
 
   async saveTransactions(list: any[]): Promise<void> {
-    await this.transactions.clear();
-    if (list && list.length > 0) {
+    if (this.isSavingTransactions || !list) {
+      return;
+    }
+    this.isSavingTransactions = true;
+    try {
+      const existing = await this.transactions.toArray();
+      const incomingIds: string[] = [];
       for (let i = 0; i < list.length; i++) {
-        await this.transactions.add(list[i]);
+        const item = list[i];
+        incomingIds.push(item.id);
+        const found = await this.transactions.where('id').equals(item.id).first();
+        if (found) {
+          await this.transactions.update(item.id, item);
+        } else {
+          await this.transactions.add(item);
+        }
       }
+      for (let i = 0; i < existing.length; i++) {
+        if (!incomingIds.includes(existing[i].id)) {
+          await this.transactions.delete(existing[i].id);
+        }
+      }
+    } finally {
+      this.isSavingTransactions = false;
     }
   }
 
@@ -59,11 +103,32 @@ export class DexieService extends Dexie {
   }
 
   async saveBranches(list: any[]): Promise<void> {
-    await this.branches.clear();
-    if (list && list.length > 0) {
+    if (this.isSavingBranches || !list) {
+      return;
+    }
+    this.isSavingBranches = true;
+    try {
+      const existing = await this.branches.toArray();
+      const incomingIds: number[] = [];
       for (let i = 0; i < list.length; i++) {
-        await this.branches.add(list[i]);
+        const item = list[i];
+        const numId = Number(item.id);
+        incomingIds.push(numId);
+        const found = await this.branches.where('id').equals(numId).first();
+        if (found) {
+          await this.branches.update(numId, item);
+        } else {
+          await this.branches.add(item);
+        }
       }
+      for (let i = 0; i < existing.length; i++) {
+        const oldId = Number(existing[i].id);
+        if (!incomingIds.includes(oldId)) {
+          await this.branches.delete(oldId);
+        }
+      }
+    } finally {
+      this.isSavingBranches = false;
     }
   }
 

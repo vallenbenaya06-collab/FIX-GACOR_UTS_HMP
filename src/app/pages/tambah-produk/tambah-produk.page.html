@@ -83,7 +83,8 @@
           type="number" 
           label="Harga Beli / Modal (Rp) *" 
           labelPlacement="stacked" 
-          placeholder="Contoh: 65000">
+          placeholder="Contoh: 65000"
+          (ionInput)="checkPriceLoss()">
         </ion-input>
       </ion-item>
       <div *ngIf="errorHargaBeli" class="ion-padding-start" style="padding-bottom: 6px;">
@@ -100,7 +101,8 @@
           type="number" 
           label="Harga Jual ke Pembeli (Rp) *" 
           labelPlacement="stacked" 
-          placeholder="Contoh: 74000">
+          placeholder="Contoh: 74000"
+          (ionInput)="checkPriceLoss()">
         </ion-input>
       </ion-item>
       <div *ngIf="errorHargaJual" class="ion-padding-start" style="padding-bottom: 6px;">

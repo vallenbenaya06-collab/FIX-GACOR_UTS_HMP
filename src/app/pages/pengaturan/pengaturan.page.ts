@@ -59,16 +59,38 @@ export class PengaturanPage implements OnInit {
 
     this.productService.productList().subscribe({
       next: (prods: any) => {
-        this.dexieService.saveProducts(prods);
-        this.transactionService.transactionList().subscribe({
-          next: (trxs: any) => {
-            this.dexieService.saveTransactions(trxs);
-          },
+        if (!prods || prods.result === 'error' || prods.length === undefined) {
+          this.isSyncing = false;
+          this.syncStatusMessage = 'Server API sedang bermasalah saat mengambil data produk.';
+          this.refreshInfo();
+          this.cdr.markForCheck();
+          return;
+        }
+        this.dexieService.saveProducts(prods).then(() => {
+          this.transactionService.transactionList().subscribe({
+            next: (trxs: any) => {
+              if (trxs && trxs.result !== 'error' && trxs.length !== undefined) {
+                this.dexieService.saveTransactions(trxs).then(() => {
+                  this.isSyncing = false;
+                  this.syncStatusMessage = 'Sinkronisasi data produk dan transaksi dengan server berhasil.';
+                  this.refreshInfo();
+                  this.cdr.markForCheck();
+                });
+              } else {
+                this.isSyncing = false;
+                this.syncStatusMessage = 'Produk tersinkron, namun data transaksi gagal dimuat.';
+                this.refreshInfo();
+                this.cdr.markForCheck();
+              }
+            },
+            error: () => {
+              this.isSyncing = false;
+              this.syncStatusMessage = 'Produk tersinkron, namun gagal memuat transaksi terbaru.';
+              this.refreshInfo();
+              this.cdr.markForCheck();
+            },
+          });
         });
-        this.isSyncing = false;
-        this.syncStatusMessage = 'Sinkronisasi data produk dan transaksi dengan server berhasil.';
-        this.refreshInfo();
-        this.cdr.markForCheck();
       },
       error: () => {
         this.isSyncing = false;

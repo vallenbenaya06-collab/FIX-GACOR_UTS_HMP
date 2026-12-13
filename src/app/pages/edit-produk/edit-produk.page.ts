@@ -201,9 +201,16 @@ export class EditProdukPage implements OnInit {
     if (this.imageType === 'Camera' && this.base64Image) {
       this.productService.uploadImage(val.nama.trim(), this.base64Image).subscribe({
         next: (uploadRes: any) => {
-          const uploadedUrl =
-            uploadRes && uploadRes.result === 'success' && uploadRes.url ? uploadRes.url : '';
-          this.saveUpdatedProduct(val, uploadedUrl);
+          if (uploadRes && uploadRes.result === 'success' && uploadRes.url) {
+            this.saveUpdatedProduct(val, uploadRes.url);
+          } else {
+            this.isSubmitting = false;
+            this.alertHeader = 'Gagal Upload Foto';
+            this.alertMessage =
+              (uploadRes && uploadRes.error) ? uploadRes.error : 'Server gagal menyimpan foto kamera.';
+            this.isAlertOpen = true;
+            this.cdr.markForCheck();
+          }
         },
         error: () => {
           this.isSubmitting = false;

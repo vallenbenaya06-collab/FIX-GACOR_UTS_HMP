@@ -56,7 +56,11 @@ export class ProdukPage implements OnInit {
     this.fromCache = false;
 
     this.productService.productList().subscribe({
-      next: (data: Product[]) => {
+      next: (data: any) => {
+        if (!data || data.result === 'error' || data.length === undefined) {
+          this.loadFromOfflineCache();
+          return;
+        }
         this.allProducts = data;
         this.dexieService.saveProducts(data);
         this.lastSync = this.dexieService.getLastSync();
@@ -121,6 +125,12 @@ export class ProdukPage implements OnInit {
     }
 
     this.filteredProducts = list;
+  }
+
+  resetPencarian() {
+    this.searchQuery = '';
+    this.selectedCategory = 'Semua';
+    this.filterProduk();
   }
 
   addToCart(product: Product, event: Event) {

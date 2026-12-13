@@ -37,7 +37,24 @@ export class TransaksiPage implements OnInit {
     this.fromCache = false;
 
     this.transactionService.transactionList().subscribe({
-      next: (data: Transaction[]) => {
+      next: (data: any) => {
+        if (!data || data.result === 'error' || data.length === undefined) {
+          this.dexieService.getAllTransactions().then((cached: Transaction[]) => {
+            if (cached && cached.length > 0) {
+              this.transactions = cached;
+              this.fromCache = true;
+              this.errorMessage = 'Server bermasalah: menampilkan riwayat transaksi terakhir dari cache.';
+            } else {
+              this.transactions = [];
+              this.fromCache = false;
+              this.errorMessage = 'Gagal memuat data transaksi dari server dan cache offline masih kosong.';
+            }
+            this.calculateTotals();
+            this.isLoading = false;
+            this.cdr.markForCheck();
+          });
+          return;
+        }
         this.transactions = data;
         this.dexieService.saveTransactions(data);
         this.calculateTotals();

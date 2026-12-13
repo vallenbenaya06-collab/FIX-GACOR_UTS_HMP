@@ -79,7 +79,11 @@
             <ion-select label="Cabang Toko" labelPlacement="stacked" [(ngModel)]="selectedBranchId" (ionChange)="onPreferenceChange()" interface="popover">
               <ion-select-option *ngFor="let b of branches" [value]="b.id">{{ b.nama }}</ion-select-option>
             </ion-select>
+            <ion-spinner *ngIf="isLoadingBranches" slot="end" name="crescent"></ion-spinner>
           </ion-item>
+          <div *ngIf="branchErrorMessage" style="padding: 2px 0 6px;">
+            <ion-note color="warning" style="font-size: 0.76rem;">{{ branchErrorMessage }}</ion-note>
+          </div>
 
           <!-- Metode Pembayaran -->
           <ion-item style="--padding-start: 0;">

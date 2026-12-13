@@ -77,7 +77,7 @@
     <ion-card-content style="color: var(--ion-color-medium);">
       Tidak ada barang dengan kata kunci <strong>"{{ searchQuery }}"</strong>.
     </ion-card-content>
-    <ion-button fill="outline" color="primary" (click)="searchQuery = ''; selectedCategory = 'Semua'" size="small">
+    <ion-button fill="outline" color="primary" (click)="resetPencarian()" size="small">
       Reset Pencarian
     </ion-button>
   </ion-card>

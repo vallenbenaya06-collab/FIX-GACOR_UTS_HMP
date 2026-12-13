@@ -25,6 +25,8 @@ export class KeranjangPage implements OnInit {
   totalBelanja: number = 0;
   totalItemsCount: number = 0;
   isSubmitting: boolean = false;
+  isLoadingBranches: boolean = false;
+  branchErrorMessage: string = '';
 
   isAlertOpen: boolean = false;
   alertHeader: string = '';
@@ -53,23 +55,30 @@ export class KeranjangPage implements OnInit {
   }
 
   loadBranches() {
+    this.isLoadingBranches = true;
+    this.branchErrorMessage = '';
     this.branchService.branchList().subscribe({
-      next: (data: Branch[]) => {
-        if (data && data.length > 0) {
+      next: (data: any) => {
+        if (data && data.result !== 'error' && data.length > 0) {
           this.branches = data;
           this.dexieService.saveBranches(data);
         } else {
           this.branches = this.branchService.DEFAULT_BRANCHES;
+          this.branchErrorMessage = 'Gagal memuat cabang dari server. Menggunakan daftar cabang bawaan.';
         }
+        this.isLoadingBranches = false;
         this.cdr.markForCheck();
       },
       error: () => {
         this.dexieService.getAllBranches().then((cached: Branch[]) => {
           if (cached && cached.length > 0) {
             this.branches = cached;
+            this.branchErrorMessage = 'Mode offline: cabang dimuat dari cache lokal.';
           } else {
             this.branches = this.branchService.DEFAULT_BRANCHES;
+            this.branchErrorMessage = 'Mode offline: menggunakan daftar cabang bawaan.';
           }
+          this.isLoadingBranches = false;
           this.cdr.markForCheck();
         });
       },

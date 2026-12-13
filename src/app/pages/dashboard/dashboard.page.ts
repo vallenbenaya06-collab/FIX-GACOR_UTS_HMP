@@ -51,7 +51,21 @@ export class DashboardPage implements OnInit {
     this.totalCartItems = this.cartService.getTotalItemCount();
 
     this.productService.productList().subscribe({
-      next: (prods: Product[]) => {
+      next: (prods: any) => {
+        if (!prods || prods.result === 'error' || prods.length === undefined) {
+          this.dexieService.getAllProducts().then((cachedProds: Product[]) => {
+            if (cachedProds && cachedProds.length > 0) {
+              this.fromCache = true;
+              this.errorMessage = 'Server bermasalah: menampilkan data terakhir dari IndexedDB.';
+              this.applyProducts(cachedProds);
+            } else {
+              this.errorMessage = 'Gagal memuat data toko dari server.';
+            }
+            this.isLoading = false;
+            this.cdr.markForCheck();
+          });
+          return;
+        }
         this.dexieService.saveProducts(prods);
         this.applyProducts(prods);
         this.isLoading = false;
@@ -73,7 +87,16 @@ export class DashboardPage implements OnInit {
     });
 
     this.transactionService.transactionList().subscribe({
-      next: (trxs: Transaction[]) => {
+      next: (trxs: any) => {
+        if (!trxs || trxs.result === 'error' || trxs.length === undefined) {
+          this.dexieService.getAllTransactions().then((cachedTrxs: Transaction[]) => {
+            if (cachedTrxs && cachedTrxs.length > 0) {
+              this.applyTransactions(cachedTrxs);
+              this.cdr.markForCheck();
+            }
+          });
+          return;
+        }
         this.dexieService.saveTransactions(trxs);
         this.applyTransactions(trxs);
         this.cdr.markForCheck();
