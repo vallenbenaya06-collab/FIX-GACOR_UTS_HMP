@@ -5,6 +5,9 @@
     </ion-buttons>
     <ion-title>Profil Toko & Pengembang</ion-title>
     <ion-buttons slot="end">
+      <ion-button (click)="refreshStats()" title="Muat Ulang">
+        <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
+      </ion-button>
       <ion-button routerLink="/pengaturan">
         <ion-icon slot="icon-only" name="settings-outline"></ion-icon>
       </ion-button>
@@ -13,7 +16,21 @@
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  <!-- Profil Bu Marni & Toko Makmur Jaya -->
+  <!-- loading -->
+  <div *ngIf="isLoading" style="text-align: center; padding: 12px 0;">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--ion-color-medium);">Memuat profil dan statistik toko...</p>
+  </div>
+
+  <!-- pesan error -->
+  <ion-card *ngIf="!isLoading && errorMessage" color="warning" style="margin: 0 0 12px 0; border-radius: 10px;">
+    <ion-card-content style="padding: 10px 14px; font-size: 0.82rem; color: #000; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+      <span>{{ errorMessage }}</span>
+      <ion-button size="small" color="dark" (click)="refreshStats()">Coba Lagi</ion-button>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- profil toko -->
   <ion-card style="margin: 0 0 16px 0; border-radius: 14px; text-align: center; overflow: visible;">
     <div style="display: flex; justify-content: center;">
       <ion-avatar style="width: 90px; height: 90px; border: 4px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.15);">
@@ -33,7 +50,19 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Informasi Kontak Toko -->
+  <!-- statistik toko -->
+  <div style="display: flex; gap: 10px; margin-bottom: 16px;">
+    <ion-card style="flex: 1; margin: 0; text-align: center; padding: 12px; border-radius: 12px;">
+      <h2 style="margin: 0; font-weight: 800; color: var(--ion-color-primary);">{{ totalProduk }}</h2>
+      <p style="margin: 2px 0 0; font-size: 0.75rem; color: var(--ion-color-medium);">Total Produk</p>
+    </ion-card>
+    <ion-card style="flex: 1; margin: 0; text-align: center; padding: 12px; border-radius: 12px;">
+      <h2 style="margin: 0; font-weight: 800; color: var(--ion-color-secondary);">{{ totalTransaksi }}</h2>
+      <p style="margin: 2px 0 0; font-size: 0.75rem; color: var(--ion-color-medium);">Total Transaksi</p>
+    </ion-card>
+  </div>
+
+  <!-- kontak toko -->
   <ion-card style="margin: 0 0 16px 0; border-radius: 12px;">
     <ion-card-header style="padding: 12px 14px 4px;">
       <ion-card-subtitle style="font-weight: 700; color: var(--ion-color-primary);">INFORMASI TOKO</ion-card-subtitle>
@@ -72,7 +101,33 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Info Pengembang Mahasiswa UBAYA -->
+  <!-- daftar cabang -->
+  <ion-card style="margin: 0 0 16px 0; border-radius: 12px;">
+    <ion-card-header style="padding: 12px 14px 4px;">
+      <ion-card-subtitle style="font-weight: 700; color: var(--ion-color-primary);">
+        LOKASI CABANG TOKO ({{ branches.length }})
+      </ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content style="padding: 0 14px 14px;">
+      <ion-list lines="full">
+        <ion-item *ngFor="let b of branches" style="--padding-start: 0;">
+          <ion-icon slot="start" name="location" color="primary"></ion-icon>
+          <ion-label class="ion-text-wrap">
+            <h3 style="font-weight: 700;">{{ b.nama }}</h3>
+            <p style="font-size: 0.8rem;">{{ b.alamat }}</p>
+            <p style="font-size: 0.75rem; color: var(--ion-color-medium);">{{ b.jamOperasional }}</p>
+          </ion-label>
+        </ion-item>
+      </ion-list>
+
+      <ion-button expand="block" color="primary" shape="round" routerLink="/peta-cabang" style="margin-top: 10px;">
+        <ion-icon slot="start" name="map-outline"></ion-icon>
+        Buka Peta Cabang (Leaflet)
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- info developer -->
   <ion-card style="margin: 0; border-radius: 12px;">
     <ion-card-header style="padding: 12px 14px 4px;">
       <ion-card-subtitle style="font-weight: 700; color: var(--ion-color-secondary);">DEVELOPER / MAHASISWA</ion-card-subtitle>
@@ -83,12 +138,12 @@
           <ion-label>
             <h3>Teknik Informatika - Universitas Surabaya (UBAYA)</h3>
             <p>Vallen Benaya Nangoi (160424168)</p>
-            <p>Michael Jonathan Candra (160424169)</p>
-            <p>Robert Valdino Tjahyono (160424170)</p>
-            <p>Steven Hans Fielo (160424171)</p>
+            <p>Michael Jonathan Candra (160424183)</p>
+            <p>Robert Valdino Tjahyono (160424177)</p>
+            <p>Steven Hans Fielo (160424179)</p>
 
             <p style="font-size: 0.75rem; color: var(--ion-color-primary); margin-top: 4px;">
-              Project UTS Hybrid Mobile Programming (HMP) 2026/2027
+              Project UAS Hybrid Mobile Programming (HMP) 2026/2027
             </p>
           </ion-label>
         </ion-item>
