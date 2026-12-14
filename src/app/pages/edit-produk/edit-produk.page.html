@@ -7,7 +7,19 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content [fullscreen]="true" class="ion-padding" *ngIf="product">
+<ion-content [fullscreen]="true" class="ion-padding" *ngIf="isLoading">
+  <div style="text-align: center; margin-top: 60px;">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p style="color: var(--ion-color-medium); font-size: 0.85rem;">Memuat data produk...</p>
+  </div>
+</ion-content>
+
+<ion-content [fullscreen]="true" class="ion-padding" *ngIf="!isLoading && product">
+  <ion-card *ngIf="loadError" color="warning" style="margin: 0 0 12px 0; border-radius: 10px;">
+    <ion-card-content style="padding: 10px 14px; font-size: 0.82rem; color: #000;">
+      {{ loadError }}
+    </ion-card-content>
+  </ion-card>
   <ion-card color="light" style="margin: 0 0 16px 0; border-radius: 12px;">
     <ion-card-content style="padding: 12px 14px; font-size: 0.85rem; color: var(--ion-color);">
       <ion-icon name="create-outline" color="primary" style="vertical-align: middle; margin-right: 4px; font-size: 1.1rem;"></ion-icon>
@@ -15,11 +27,44 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Reactive Form Edit dengan Validasi Lengkap & Error Informatif -->
+  <!-- sumber foto -->
+  <ion-card style="margin: 0 0 16px 0; border-radius: 12px;">
+    <ion-card-content style="padding: 12px 14px;">
+      <ion-label style="font-weight: 700; font-size: 0.9rem; display: block; margin-bottom: 8px;">
+        Sumber Foto Produk
+      </ion-label>
+      <ion-radio-group [(ngModel)]="imageType" style="display: flex; gap: 20px;">
+        <ion-radio value="URL" labelPlacement="end">URL Foto</ion-radio>
+        <ion-radio value="Camera" labelPlacement="end">Ambil Kamera</ion-radio>
+      </ion-radio-group>
+
+      <div *ngIf="imageType === 'Camera'" style="margin-top: 12px;">
+        <ion-button expand="block" color="secondary" shape="round" (click)="captureImage()" type="button">
+          <ion-icon slot="start" name="camera-outline"></ion-icon>
+          Ambil Foto Baru dari Kamera
+        </ion-button>
+
+        <div *ngIf="cameraError" style="margin-top: 8px; padding: 8px 10px; background: rgba(211, 47, 47, 0.1); border-radius: 6px;">
+          <ion-note color="danger" style="font-size: 0.8rem;">{{ cameraError }}</ion-note>
+        </div>
+
+        <div *ngIf="base64Image" style="margin-top: 10px; text-align: center;">
+          <img [src]="base64Image" alt="Preview Kamera" style="max-height: 180px; border-radius: 10px; border: 1px solid #ddd;" />
+          <div>
+            <ion-button size="small" fill="clear" color="danger" type="button" (click)="clearCapturedImage()">
+              Hapus Foto Kamera
+            </ion-button>
+          </div>
+        </div>
+      </div>
+    </ion-card-content>
+  </ion-card>
+
+  <!-- form edit -->
   <form [formGroup]="productForm" (ngSubmit)="onSubmit()">
     <ion-list lines="full" style="border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
       
-      <!-- Field 1: Nama Produk -->
+      <!-- nama produk -->
       <ion-item>
         <ion-input 
           formControlName="nama" 
@@ -35,20 +80,21 @@
         </ion-note>
       </div>
 
-      <!-- Field 2: Kategori -->
+      <!-- kategori -->
       <ion-item>
         <ion-select formControlName="kategori" label="Kategori Barang *" labelPlacement="stacked">
           <ion-select-option *ngFor="let cat of categories" [value]="cat">{{ cat }}</ion-select-option>
         </ion-select>
       </ion-item>
 
-      <!-- Field 3: Harga Beli / Modal -->
+      <!-- harga beli -->
       <ion-item>
         <ion-input 
           formControlName="hargaBeli" 
           type="number" 
           label="Harga Beli / Modal (Rp) *" 
-          labelPlacement="stacked">
+          labelPlacement="stacked"
+          (ionInput)="checkPriceLoss()">
         </ion-input>
       </ion-item>
       <div *ngIf="errorHargaBeli" class="ion-padding-start" style="padding-bottom: 6px;">
@@ -58,13 +104,14 @@
         </ion-note>
       </div>
 
-      <!-- Field 4: Harga Jual -->
+      <!-- harga jual -->
       <ion-item>
         <ion-input 
           formControlName="hargaJual" 
           type="number" 
           label="Harga Jual ke Pembeli (Rp) *" 
-          labelPlacement="stacked">
+          labelPlacement="stacked"
+          (ionInput)="checkPriceLoss()">
         </ion-input>
       </ion-item>
       <div *ngIf="errorHargaJual" class="ion-padding-start" style="padding-bottom: 6px;">
@@ -74,14 +121,14 @@
         </ion-note>
       </div>
 
-      <!-- Peringatan Jika Harga Jual <= Harga Beli -->
+      <!-- peringatan rugi -->
       <div *ngIf="isPriceLoss" class="ion-padding" style="background: rgba(255, 152, 0, 0.12); border-left: 4px solid var(--ion-color-warning); margin: 6px 12px; border-radius: 6px;">
         <ion-note color="warning" style="font-size: 0.8rem; font-weight: 600;">
           Peringatan: Harga jual tidak lebih besar dari modal beli. Bu Marni tidak akan memperoleh keuntungan!
         </ion-note>
       </div>
 
-      <!-- Field 5: Stok -->
+      <!-- stok -->
       <ion-item>
         <ion-input 
           formControlName="stok" 
@@ -97,17 +144,19 @@
         </ion-note>
       </div>
 
-      <!-- Field 6: Foto URL -->
-      <ion-item>
-        <ion-input 
-          formControlName="foto" 
-          type="url" 
-          label="URL Foto Produk (Opsional)" 
-          labelPlacement="stacked">
-        </ion-input>
-      </ion-item>
+      <!-- url foto -->
+      <div *ngIf="imageType === 'URL'">
+        <ion-item>
+          <ion-input
+            formControlName="foto"
+            type="url"
+            label="URL Foto Produk (Opsional)"
+            labelPlacement="stacked">
+          </ion-input>
+        </ion-item>
+      </div>
 
-      <!-- Field 7: Deskripsi -->
+      <!-- deskripsi -->
       <ion-item lines="none">
         <ion-textarea 
           formControlName="deskripsi" 
@@ -118,11 +167,12 @@
       </ion-item>
     </ion-list>
 
-    <!-- Tombol Aksi -->
+    <!-- tombol simpan -->
     <div style="margin-top: 24px;">
-      <ion-button type="submit" expand="block" color="primary" size="large" shape="round">
-        <ion-icon slot="start" name="checkmark-circle-outline"></ion-icon>
-        Simpan Perubahan
+      <ion-button type="submit" expand="block" color="primary" size="large" shape="round" [disabled]="isSubmitting">
+        <ion-spinner *ngIf="isSubmitting" name="crescent" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!isSubmitting" slot="start" name="checkmark-circle-outline"></ion-icon>
+        {{ isSubmitting ? 'Menyimpan Perubahan...' : 'Simpan Perubahan' }}
       </ion-button>
 
       <ion-button expand="block" fill="clear" color="medium" [routerLink]="['/detail-produk', productId]" style="margin-top: 8px;">
