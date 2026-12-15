@@ -8,16 +8,52 @@
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  <!-- Pengaturan Tema & Dark Mode -->
-
+  <!-- dark mode -->
   <ion-list lines="full" style="border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
     <ion-item>
       <ion-icon slot="start" [name]="isDarkMode ? 'moon' : 'sunny'" [color]="isDarkMode ? 'warning' : 'primary'"></ion-icon>
       <ion-label>
         <h3>Mode Gelap (Dark Mode)</h3>
-        <p>Nyaman digunakan Bu Marni atau anak di malam hari</p>
+        <p>Tersimpan otomatis di perangkat (Local Storage)</p>
       </ion-label>
       <ion-toggle slot="end" [checked]="isDarkMode" (ionChange)="toggleDarkMode($event)"></ion-toggle>
     </ion-item>
   </ion-list>
+
+  <!-- status cache -->
+  <ion-card style="margin: 16px 0 0 0; border-radius: 12px;">
+    <ion-card-header style="padding: 12px 14px 4px;">
+      <ion-card-subtitle style="font-weight: 700; color: var(--ion-color-primary);">
+        SINKRONISASI & CACHE OFFLINE
+      </ion-card-subtitle>
+    </ion-card-header>
+    <ion-card-content style="padding: 0 14px 14px;">
+      <ion-list lines="full">
+        <ion-item style="--padding-start: 0;">
+          <ion-label>Status Jaringan</ion-label>
+          <ion-badge slot="end" [color]="isOnline ? 'success' : 'danger'">
+            {{ isOnline ? 'Online' : 'Offline' }}
+          </ion-badge>
+        </ion-item>
+        <ion-item style="--padding-start: 0;">
+          <ion-label>Produk di IndexedDB</ion-label>
+          <ion-note slot="end">{{ cachedCount }} produk</ion-note>
+        </ion-item>
+        <ion-item style="--padding-start: 0;" lines="none">
+          <ion-label>Sinkronisasi Terakhir</ion-label>
+          <ion-note slot="end">{{ lastSyncProducts || 'Belum pernah' }}</ion-note>
+        </ion-item>
+      </ion-list>
+
+      <p *ngIf="syncStatusMessage" style="font-size: 0.82rem; color: var(--ion-color-primary); margin: 8px 0;">
+        {{ syncStatusMessage }}
+      </p>
+
+      <ion-button expand="block" color="primary" shape="round" (click)="syncNow()" [disabled]="isSyncing" style="margin-top: 8px;">
+        <ion-spinner *ngIf="isSyncing" name="crescent" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!isSyncing" slot="start" name="sync-outline"></ion-icon>
+        {{ isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Data Sekarang' }}
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
 </ion-content>
