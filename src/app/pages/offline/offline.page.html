@@ -1,0 +1,73 @@
+<ion-header [translucent]="true">
+  <ion-toolbar color="primary">
+    <ion-buttons slot="start">
+      <ion-menu-button></ion-menu-button>
+    </ion-buttons>
+    <ion-title>Mode Offline</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  <div style="text-align: center; margin-top: 32px;">
+    <ion-icon
+      [name]="isOnline ? 'cloud-done-outline' : 'cloud-offline-outline'"
+      [color]="isOnline ? 'success' : 'warning'"
+      style="font-size: 4.5rem;">
+    </ion-icon>
+
+    <h2 style="font-weight: 800; margin: 12px 0 6px 0;">
+      {{ isOnline ? 'Koneksi Tersedia' : 'Anda Sedang Offline' }}
+    </h2>
+
+    <p style="color: var(--ion-color-medium); max-width: 320px; margin: 0 auto 20px; font-size: 0.9rem; line-height: 1.5;">
+      {{ isOnline
+        ? 'Perangkat sudah terhubung kembali ke internet. Anda dapat menyinkronkan data dari server.'
+        : 'Koneksi internet terputus. Jika data produk sudah pernah dimuat sebelumnya, Anda tetap dapat membuka katalog dari cache IndexedDB.' }}
+    </p>
+  </div>
+
+  <ion-card style="border-radius: 12px; margin: 0 0 16px 0;">
+    <ion-card-content>
+      <ion-list lines="full">
+        <ion-item style="--padding-start: 0;">
+          <ion-label>Status Koneksi</ion-label>
+          <ion-badge slot="end" [color]="isOnline ? 'success' : 'danger'">
+            {{ isOnline ? 'ONLINE' : 'OFFLINE' }}
+          </ion-badge>
+        </ion-item>
+        <ion-item style="--padding-start: 0;">
+          <ion-label>Cache Produk (IndexedDB)</ion-label>
+          <ion-note slot="end" style="font-weight: 700;">{{ cachedProductCount }} produk</ion-note>
+        </ion-item>
+        <ion-item style="--padding-start: 0;" lines="none">
+          <ion-label>Sinkronisasi Terakhir</ion-label>
+          <ion-note slot="end">{{ lastSync || 'Belum pernah' }}</ion-note>
+        </ion-item>
+      </ion-list>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card *ngIf="statusMessage" color="warning" style="border-radius: 10px; margin: 0 0 16px 0;">
+    <ion-card-content style="padding: 10px 14px; font-size: 0.85rem; color: #000;">
+      {{ statusMessage }}
+    </ion-card-content>
+  </ion-card>
+
+  <ion-button expand="block" color="primary" shape="round" (click)="tryReconnect()" [disabled]="isChecking">
+    <ion-spinner *ngIf="isChecking" name="crescent" slot="start"></ion-spinner>
+    <ion-icon *ngIf="!isChecking" slot="start" name="refresh-outline"></ion-icon>
+    {{ isChecking ? 'Memeriksa Koneksi...' : 'Coba Muat Ulang & Sinkronkan' }}
+  </ion-button>
+
+  <ion-button
+    *ngIf="cachedProductCount > 0"
+    expand="block"
+    fill="outline"
+    color="secondary"
+    shape="round"
+    routerLink="/tabs/produk"
+    style="margin-top: 10px;">
+    <ion-icon slot="start" name="cube-outline"></ion-icon>
+    Buka Katalog Offline ({{ cachedProductCount }} Produk)
+  </ion-button>
+</ion-content>
