@@ -1,5 +1,5 @@
 <ion-app>
-  <!-- Splash Screen PWA saat aplikasi pertama dibuka -->
+  <!-- splash screen -->
   <div class="splash-overlay" *ngIf="showSplash">
     <div class="splash-logo-box">
       <img src="icons/icon-192x192.png" alt="Logo SIMOBILE" />
@@ -11,7 +11,7 @@
     <ion-spinner name="crescent" color="secondary"></ion-spinner>
   </div>
 
-  <!-- Side Menu / Drawer (Menu Geser dari Samping) -->
+  <!-- side menu -->
   <ion-menu contentId="main-content" type="overlay">
     <ion-header>
       <ion-toolbar color="primary">
@@ -20,7 +20,7 @@
     </ion-header>
 
     <ion-content>
-      <!-- Header Profil Toko Makmur Jaya di Drawer -->
+      <!-- header drawer -->
       <div class="ion-padding" style="border-bottom: 1px solid var(--ion-color-light-shade); background: var(--ion-color);">
         <div style="display: flex; align-items: center; gap: 12px;">
           <ion-avatar style="width: 50px; height: 50px; border: 2px solid var(--ion-color-primary);">
@@ -81,7 +81,7 @@
     </ion-content>
   </ion-menu>
 
-  <!-- Konten Utama Aplikasi -->
+  <!-- konten utama -->
   <ion-router-outlet id="main-content"></ion-router-outlet>
 
   <div *ngIf="!isOnline" class="offline-global-banner">

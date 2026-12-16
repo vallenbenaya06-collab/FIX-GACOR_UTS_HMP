@@ -61,7 +61,8 @@ export class DetailTransaksiPage implements OnInit {
   }
 
   formatDate(date: any): string {
-    const d = new Date(date);
+    const normalized = typeof date === 'string' ? date.replace(' ', 'T') : date;
+    const d = new Date(normalized);
     const daftarHari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
     const daftarBulan = [
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',

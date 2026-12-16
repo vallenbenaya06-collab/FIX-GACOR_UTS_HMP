@@ -21,7 +21,7 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Tampilan Struk / Nota Kasir Toko Makmur Jaya (Nested JSON) -->
+  <!-- struk nota -->
   <ion-card style="margin: 0; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.1); ">
     <ion-card-header style="text-align: center; border-bottom: 1px dashed #bbb; padding-bottom: 16px;">
       <h2 style="margin: 0; font-weight: 800; color: var(--ion-color-primary);">
@@ -45,7 +45,7 @@
     </ion-card-header>
 
     <ion-card-content style="padding: 16px 14px;">
-      <!-- Data Pelanggan (Nested Object dari JSON) -->
+      <!-- data pelanggan -->
       <div *ngIf="transaction.pelanggan" style="background: rgba(183, 28, 28, 0.05); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;">
         <div style="font-size: 0.75rem; font-weight: 700; color: var(--ion-color-primary); margin-bottom: 4px;">
           DATA PELANGGAN
@@ -56,7 +56,7 @@
         </div>
       </div>
 
-      <!-- Rincian Lengkap Barang yang Terjual -->
+      <!-- rincian barang -->
       <h4 style="font-weight: 700; margin: 0 0 10px 0; color: var(--ion-color-dark);">Rincian Barang</h4>
 
       <ion-list lines="full">
@@ -73,7 +73,7 @@
         </ion-item>
       </ion-list>
 
-      <!-- Total Transaksi & Keuntungan -->
+      <!-- total bayar -->
       <div style="border-top: 2px solid #ddd; margin-top: 14px; padding-top: 12px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
           <span style="font-weight: 600; color: var(--ion-color-medium);">Total Item</span>

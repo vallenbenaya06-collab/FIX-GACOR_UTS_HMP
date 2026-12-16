@@ -13,7 +13,7 @@
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  <!-- Petunjuk Animasi Swipe-to-Delete -->
+  <!-- info swipe -->
   <div *ngIf="cartItems.length > 0" style="margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
     <ion-note color="medium" style="font-size: 0.8rem;">
       <ion-icon name="swap-horizontal" style="vertical-align: middle;"></ion-icon>
@@ -22,11 +22,11 @@
     <ion-badge color="primary">{{ totalItemsCount }} item</ion-badge>
   </div>
 
-  <!-- Daftar Item Keranjang dengan Animasi Swipe-to-Delete pada ion-item-sliding -->
+  <!-- daftar keranjang -->
   <ion-list lines="full" *ngIf="cartItems.length > 0" style="border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
     <ion-item-sliding *ngFor="let item of cartItems">
       <ion-item>
-        <!-- Foto Produk Thumbnail -->
+        <!-- foto produk -->
         <ion-thumbnail slot="start" style="border-radius: 8px; overflow: hidden;">
           <img [src]="item.product.foto || 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=150&q=80'" [alt]="item.product.nama" />
         </ion-thumbnail>
@@ -41,7 +41,7 @@
           </p>
         </ion-label>
 
-        <!-- Counter Tombol Kuantitas (+ / -) -->
+        <!-- atur jumlah -->
         <div slot="end" style="display: flex; align-items: center; gap: 4px;">
           <ion-button size="small" fill="outline" color="medium" (click)="decrementQty(item)">
             <ion-icon name="remove-outline"></ion-icon>
@@ -55,7 +55,7 @@
         </div>
       </ion-item>
 
-      <!-- Opsi Swipe-to-Delete -->
+      <!-- hapus swipe -->
       <ion-item-options side="end">
         <ion-item-option color="danger" (click)="removeItemSliding(item.product.id)">
           <ion-icon slot="icon-only" name="trash"></ion-icon>
@@ -64,7 +64,7 @@
     </ion-item-sliding>
   </ion-list>
 
-  <!-- Rincian Pembayaran & Checkout Kasir -->
+  <!-- form checkout -->
   <div *ngIf="cartItems.length > 0" style="margin-top: 16px;">
     <ion-card style="margin: 0; border-radius: 12px;">
       <ion-card-header style="padding: 12px 14px 6px;">
@@ -74,7 +74,7 @@
       </ion-card-header>
       <ion-card-content style="padding: 0 14px 14px;">
         <ion-list lines="none">
-          <!-- Cabang Toko -->
+          <!-- pilih cabang -->
           <ion-item style="--padding-start: 0;">
             <ion-select label="Cabang Toko" labelPlacement="stacked" [(ngModel)]="selectedBranchId" (ionChange)="onPreferenceChange()" interface="popover">
               <ion-select-option *ngFor="let b of branches" [value]="b.id">{{ b.nama }}</ion-select-option>
@@ -85,7 +85,7 @@
             <ion-note color="warning" style="font-size: 0.76rem;">{{ branchErrorMessage }}</ion-note>
           </div>
 
-          <!-- Metode Pembayaran -->
+          <!-- metode bayar -->
           <ion-item style="--padding-start: 0;">
             <ion-select label="Metode Pembayaran" labelPlacement="stacked" [(ngModel)]="metodePembayaran" (ionChange)="onPreferenceChange()" interface="popover">
               <ion-select-option value="Tunai">Uang Tunai (Cash)</ion-select-option>
@@ -94,7 +94,7 @@
             </ion-select>
           </ion-item>
 
-          <!-- Data Pelanggan (untuk Nested JSON Transaksi) -->
+          <!-- data pelanggan -->
           <ion-item style="--padding-start: 0;">
             <ion-input label="Nama Pelanggan (Opsional)" labelPlacement="stacked" placeholder="Default: Pelanggan Umum" [(ngModel)]="pelangganNama"></ion-input>
           </ion-item>
@@ -105,12 +105,12 @@
             <ion-input label="Alamat Pelanggan (Opsional)" labelPlacement="stacked" placeholder="Contoh: Surabaya" [(ngModel)]="pelangganAlamat"></ion-input>
           </ion-item>
 
-          <!-- Catatan Transaksi -->
+          <!-- catatan -->
           <ion-item style="--padding-start: 0;">
             <ion-input label="Catatan Transaksi (Opsional)" labelPlacement="stacked" placeholder="Nama pembeli / hutang / catatan..." [(ngModel)]="catatanTransaksi"></ion-input>
           </ion-item>
 
-          <!-- Rincian Total Belanja -->
+          <!-- total belanja -->
           <div style="border-top: 1px dashed #ccc; margin: 12px 0; padding-top: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
               <span style="color: var(--ion-color-medium);">Total Jumlah Barang</span>
@@ -125,7 +125,7 @@
           </div>
         </ion-list>
 
-        <!-- Tombol "Konfirmasi Transaksi" -->
+        <!-- tombol checkout -->
         <ion-button 
           expand="block" 
           color="primary" 
@@ -142,7 +142,7 @@
     </ion-card>
   </div>
 
-  <!-- State Keranjang Kosong -->
+  <!-- keranjang kosong -->
   <div *ngIf="cartItems.length === 0" style="text-align: center; margin-top: 60px;">
     <ion-icon name="cart-outline" color="medium" style="font-size: 4.5rem;"></ion-icon>
     <h2 style="font-weight: 700; margin-top: 12px;">Keranjang Masih Kosong</h2>

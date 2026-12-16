@@ -93,7 +93,8 @@ export class TransactionService {
 
     for (let i = 0; i < list.length; i++) {
       const t = list[i];
-      const tDate = new Date(t.tanggal).toDateString();
+      const tRaw = typeof t.tanggal === 'string' ? t.tanggal.replace(' ', 'T') : t.tanggal;
+      const tDate = new Date(tRaw).toDateString();
       if (tDate === todayStr) {
         count++;
         totalRupiah += Number(t.totalBayar || 0);

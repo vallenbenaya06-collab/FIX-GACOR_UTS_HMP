@@ -43,17 +43,17 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit() {
-    // 1. Terapkan preferensi Dark Mode dari Local Storage
+    // load dark mode
     const savedDark = localStorage.getItem('simobile_dark_mode') === 'true';
     document.documentElement.classList.toggle('ion-palette-dark', savedDark);
 
-    // 2. Splash screen PWA selama 1.2 detik saat aplikasi dibuka
+    // timer splash
     setTimeout(() => {
       this.showSplash = false;
       this.cdr.markForCheck();
     }, 1200);
 
-    // 3. Pantau status koneksi internet
+    // pantau koneksi
     this.isOnline = this.networkService.getIsOnline();
     this.networkService.onStatusChange((online: boolean) => {
       this.isOnline = online;
@@ -64,7 +64,7 @@ export class AppComponent implements OnInit {
       this.syncBranchesCache();
     }
 
-    // 4. Auto-sinkronisasi saat koneksi kembali menyala
+    // sync saat online
     this.networkService.onReconnect(() => {
       this.syncMessage = 'Koneksi kembali tersambung. Menyinkronkan data dengan server...';
       this.cdr.markForCheck();
@@ -120,7 +120,7 @@ export class AppComponent implements OnInit {
       });
     });
 
-    // 5. Jika dibuka dalam keadaan offline total dan cache produk kosong, tampilkan halaman fallback
+    // cek offline awal
     this.checkInitialOfflineFallback();
   }
 

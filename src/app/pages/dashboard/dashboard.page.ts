@@ -92,8 +92,13 @@ export class DashboardPage implements OnInit {
           this.dexieService.getAllTransactions().then((cachedTrxs: Transaction[]) => {
             if (cachedTrxs && cachedTrxs.length > 0) {
               this.applyTransactions(cachedTrxs);
-              this.cdr.markForCheck();
+              if (!this.errorMessage) {
+                this.errorMessage = 'Server bermasalah: menampilkan ringkasan transaksi dari cache.';
+              }
+            } else if (!this.errorMessage) {
+              this.errorMessage = 'Gagal memuat riwayat transaksi dari server.';
             }
+            this.cdr.markForCheck();
           });
           return;
         }
@@ -105,8 +110,13 @@ export class DashboardPage implements OnInit {
         this.dexieService.getAllTransactions().then((cachedTrxs: Transaction[]) => {
           if (cachedTrxs && cachedTrxs.length > 0) {
             this.applyTransactions(cachedTrxs);
-            this.cdr.markForCheck();
+            if (!this.errorMessage) {
+              this.errorMessage = 'Mode offline: menampilkan ringkasan transaksi dari IndexedDB.';
+            }
+          } else if (!this.errorMessage) {
+            this.errorMessage = 'Gagal memuat riwayat transaksi dari server.';
           }
+          this.cdr.markForCheck();
         });
       },
     });

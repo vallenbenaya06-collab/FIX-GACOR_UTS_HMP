@@ -16,13 +16,13 @@
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  <!-- Loading Indicator -->
+  <!-- loading -->
   <div *ngIf="isLoading" style="text-align: center; padding: 12px 0;">
     <ion-spinner name="crescent" color="primary"></ion-spinner>
     <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--ion-color-medium);">Memuat profil dan statistik toko...</p>
   </div>
 
-  <!-- Pesan Error / Cache -->
+  <!-- pesan error -->
   <ion-card *ngIf="!isLoading && errorMessage" color="warning" style="margin: 0 0 12px 0; border-radius: 10px;">
     <ion-card-content style="padding: 10px 14px; font-size: 0.82rem; color: #000; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
       <span>{{ errorMessage }}</span>
@@ -30,7 +30,7 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Profil Bu Marni & Toko Makmur Jaya -->
+  <!-- profil toko -->
   <ion-card style="margin: 0 0 16px 0; border-radius: 14px; text-align: center; overflow: visible;">
     <div style="display: flex; justify-content: center;">
       <ion-avatar style="width: 90px; height: 90px; border: 4px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.15);">
@@ -50,7 +50,7 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Kartu Ringkasan Aktivitas Toko -->
+  <!-- statistik toko -->
   <div style="display: flex; gap: 10px; margin-bottom: 16px;">
     <ion-card style="flex: 1; margin: 0; text-align: center; padding: 12px; border-radius: 12px;">
       <h2 style="margin: 0; font-weight: 800; color: var(--ion-color-primary);">{{ totalProduk }}</h2>
@@ -62,7 +62,7 @@
     </ion-card>
   </div>
 
-  <!-- Informasi Kontak Toko -->
+  <!-- kontak toko -->
   <ion-card style="margin: 0 0 16px 0; border-radius: 12px;">
     <ion-card-header style="padding: 12px 14px 4px;">
       <ion-card-subtitle style="font-weight: 700; color: var(--ion-color-primary);">INFORMASI TOKO</ion-card-subtitle>
@@ -101,7 +101,7 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Lokasi Cabang Toko Makmur Jaya (Terhubung ke Peta Leaflet) -->
+  <!-- daftar cabang -->
   <ion-card style="margin: 0 0 16px 0; border-radius: 12px;">
     <ion-card-header style="padding: 12px 14px 4px;">
       <ion-card-subtitle style="font-weight: 700; color: var(--ion-color-primary);">
@@ -127,7 +127,7 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Info Pengembang Mahasiswa UBAYA -->
+  <!-- info developer -->
   <ion-card style="margin: 0; border-radius: 12px;">
     <ion-card-header style="padding: 12px 14px 4px;">
       <ion-card-subtitle style="font-weight: 700; color: var(--ion-color-secondary);">DEVELOPER / MAHASISWA</ion-card-subtitle>

@@ -106,6 +106,16 @@ Aplikasi terbuka di `http://localhost:8100`. Catatan: pada `ionic serve`, Servic
 ### 3. Mode Production PWA (Wajib untuk Demo Offline & Installability)
 Untuk mengaktifkan Service Worker (`ngsw-worker.js`), caching PWA, dan pengujian mode offline penuh:
 
+#### A. Upload ke Subfolder Hosting PWA (`https://pwa160424168.ubaya.fun/simobile/`)
+1. Build aplikasi dengan base-href `/simobile/`:
+   ```bash
+   npm run build:pwa
+   ```
+2. Buka **WinSCP** (Host: `103.16.116.155`, Port: `22`, Username: `pwa160424168`, Password: `ubaya`).
+3. Masuk ke folder `/var/www/html/pwa/pwa160424168/`, buat subfolder `simobile/`, lalu upload seluruh isi folder `www/` ke `/var/www/html/pwa/pwa160424168/simobile/`.
+4. Akses aplikasi PWA di `https://pwa160424168.ubaya.fun/simobile/`.
+
+#### B. Menjalankan PWA di Laptop Lokal (Alternatif)
 ```bash
 npm run build
 npx http-server www -p 8080 -c-1

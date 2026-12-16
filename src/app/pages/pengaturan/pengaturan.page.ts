@@ -75,6 +75,7 @@ export class PengaturanPage implements OnInit {
                 this.dexieService.saveBranches(branches);
               }
             },
+            error: () => {},
           });
           this.transactionService.transactionList().subscribe({
             next: (trxs: any) => {

@@ -27,7 +27,7 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Sumber Foto (Kamera Perangkat / URL Manual, pola Week 10) -->
+  <!-- sumber foto -->
   <ion-card style="margin: 0 0 16px 0; border-radius: 12px;">
     <ion-card-content style="padding: 12px 14px;">
       <ion-label style="font-weight: 700; font-size: 0.9rem; display: block; margin-bottom: 8px;">
@@ -60,11 +60,11 @@
     </ion-card-content>
   </ion-card>
 
-  <!-- Reactive Form Edit dengan Validasi Lengkap & Error Informatif -->
+  <!-- form edit -->
   <form [formGroup]="productForm" (ngSubmit)="onSubmit()">
     <ion-list lines="full" style="border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
       
-      <!-- Field 1: Nama Produk -->
+      <!-- nama produk -->
       <ion-item>
         <ion-input 
           formControlName="nama" 
@@ -80,14 +80,14 @@
         </ion-note>
       </div>
 
-      <!-- Field 2: Kategori -->
+      <!-- kategori -->
       <ion-item>
         <ion-select formControlName="kategori" label="Kategori Barang *" labelPlacement="stacked">
           <ion-select-option *ngFor="let cat of categories" [value]="cat">{{ cat }}</ion-select-option>
         </ion-select>
       </ion-item>
 
-      <!-- Field 3: Harga Beli / Modal -->
+      <!-- harga beli -->
       <ion-item>
         <ion-input 
           formControlName="hargaBeli" 
@@ -104,7 +104,7 @@
         </ion-note>
       </div>
 
-      <!-- Field 4: Harga Jual -->
+      <!-- harga jual -->
       <ion-item>
         <ion-input 
           formControlName="hargaJual" 
@@ -121,14 +121,14 @@
         </ion-note>
       </div>
 
-      <!-- Peringatan Jika Harga Jual <= Harga Beli -->
+      <!-- peringatan rugi -->
       <div *ngIf="isPriceLoss" class="ion-padding" style="background: rgba(255, 152, 0, 0.12); border-left: 4px solid var(--ion-color-warning); margin: 6px 12px; border-radius: 6px;">
         <ion-note color="warning" style="font-size: 0.8rem; font-weight: 600;">
           Peringatan: Harga jual tidak lebih besar dari modal beli. Bu Marni tidak akan memperoleh keuntungan!
         </ion-note>
       </div>
 
-      <!-- Field 5: Stok -->
+      <!-- stok -->
       <ion-item>
         <ion-input 
           formControlName="stok" 
@@ -144,7 +144,7 @@
         </ion-note>
       </div>
 
-      <!-- Field 6: URL Foto (Jika mode URL) -->
+      <!-- url foto -->
       <div *ngIf="imageType === 'URL'">
         <ion-item>
           <ion-input
@@ -156,7 +156,7 @@
         </ion-item>
       </div>
 
-      <!-- Field 7: Deskripsi -->
+      <!-- deskripsi -->
       <ion-item lines="none">
         <ion-textarea 
           formControlName="deskripsi" 
@@ -167,7 +167,7 @@
       </ion-item>
     </ion-list>
 
-    <!-- Tombol Aksi -->
+    <!-- tombol simpan -->
     <div style="margin-top: 24px;">
       <ion-button type="submit" expand="block" color="primary" size="large" shape="round" [disabled]="isSubmitting">
         <ion-spinner *ngIf="isSubmitting" name="crescent" slot="start"></ion-spinner>

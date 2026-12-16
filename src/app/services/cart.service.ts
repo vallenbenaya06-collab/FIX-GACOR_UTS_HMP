@@ -25,12 +25,16 @@ export class CartService {
   }
 
   private loadCartFromStorage(): void {
-    const raw = localStorage.getItem(this.CART_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.length >= 0) {
-        this.items = parsed;
+    try {
+      const raw = localStorage.getItem(this.CART_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.length >= 0) {
+          this.items = parsed;
+        }
       }
+    } catch (e) {
+      this.items = [];
     }
   }
 
@@ -46,13 +50,17 @@ export class CartService {
   }
 
   getCheckoutPrefs(): CheckoutPreferences {
-    const raw = localStorage.getItem(this.PREF_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        metodePembayaran: parsed.metodePembayaran || 'Tunai',
-        branchId: Number(parsed.branchId) || 1,
-      };
+    try {
+      const raw = localStorage.getItem(this.PREF_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          metodePembayaran: parsed.metodePembayaran || 'Tunai',
+          branchId: Number(parsed.branchId) || 1,
+        };
+      }
+    } catch (e) {
+      // abaikan error json
     }
     return { metodePembayaran: 'Tunai', branchId: 1 };
   }
