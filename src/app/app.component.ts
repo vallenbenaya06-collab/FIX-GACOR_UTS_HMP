@@ -5,6 +5,7 @@ import { NetworkService } from './services/network.service';
 import { ProductService } from './services/product.service';
 import { TransactionService } from './services/transaction.service';
 import { DexieService } from './services/dexie.service';
+import { BranchService } from './services/branch.service';
 
 @Component({
   selector: 'app-root',
@@ -22,10 +23,23 @@ export class AppComponent implements OnInit {
     private productService: ProductService,
     private transactionService: TransactionService,
     private dexieService: DexieService,
+    private branchService: BranchService,
     private router: Router,
     private cdr: ChangeDetectorRef
   ) {
     defineCustomElements(window);
+  }
+
+  syncBranchesCache() {
+    this.branchService.branchList().subscribe({
+      next: (branches: any) => {
+        if (branches && branches.result !== 'error' && branches.length > 0) {
+          this.dexieService.saveBranches(branches);
+        }
+      },
+      error: () => {
+      },
+    });
   }
 
   ngOnInit() {
@@ -46,10 +60,15 @@ export class AppComponent implements OnInit {
       this.cdr.markForCheck();
     });
 
+    if (this.isOnline) {
+      this.syncBranchesCache();
+    }
+
     // 4. Auto-sinkronisasi saat koneksi kembali menyala
     this.networkService.onReconnect(() => {
       this.syncMessage = 'Koneksi kembali tersambung. Menyinkronkan data dengan server...';
       this.cdr.markForCheck();
+      this.syncBranchesCache();
 
       this.productService.productList().subscribe({
         next: (prods: any) => {

@@ -3,6 +3,7 @@ import { DexieService } from '../../services/dexie.service';
 import { NetworkService } from '../../services/network.service';
 import { ProductService } from '../../services/product.service';
 import { TransactionService } from '../../services/transaction.service';
+import { BranchService } from '../../services/branch.service';
 
 @Component({
   selector: 'app-pengaturan',
@@ -25,6 +26,7 @@ export class PengaturanPage implements OnInit {
     private dexieService: DexieService,
     private productService: ProductService,
     private transactionService: TransactionService,
+    private branchService: BranchService,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -67,6 +69,13 @@ export class PengaturanPage implements OnInit {
           return;
         }
         this.dexieService.saveProducts(prods).then(() => {
+          this.branchService.branchList().subscribe({
+            next: (branches: any) => {
+              if (branches && branches.result !== 'error' && branches.length > 0) {
+                this.dexieService.saveBranches(branches);
+              }
+            },
+          });
           this.transactionService.transactionList().subscribe({
             next: (trxs: any) => {
               if (trxs && trxs.result !== 'error' && trxs.length !== undefined) {
